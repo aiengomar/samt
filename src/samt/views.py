@@ -1666,6 +1666,7 @@ NAMED_KINDS: dict[str, tuple[str, str]] = {
     "cannot-fail": ("agent's finding of a test that cannot fail", "agents' findings of tests that cannot fail"),
     "drift": ("agent's finding of drift from the goal", "agents' findings of drift from the goal"),
     "next-step": ("next step in phase {phase}", "next steps in phase {phase}"),
+    "lane": ("way back to a task's lane", "ways back to a task's lane"),
 }
 """How many of each kind, in the screen's words: one, and more than one.
 Pinned to cover `instructions.KINDS`."""

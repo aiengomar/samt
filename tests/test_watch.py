@@ -4561,10 +4561,10 @@ def test_no_word_banned_from_a_screen_is_in_a_conversation_s_own_words():
 # hidden field must be nowhere a person or a model can read.
 
 SETUP_KEY = "sk-or-typed-in-the-window-0123"
-FIRST_SETUP: list[str | None] = ["", SETUP_KEY, "", "balanced", "y", "", "n", "y"]
+FIRST_SETUP: list[str | None] = ["", SETUP_KEY, "", "balanced", "y", "", "n", "", "y"]
 """A first setup with no key anywhere: Enter keeps OpenRouter; the key,
 hidden; Enter keeps the measured default; balanced; the tests run; Enter
-keeps the default time; no hooks; the probe sent."""
+keeps the default time; no hooks; Enter watches for drift; the probe sent."""
 
 SETUP_SECRET = 1
 """Which of `FIRST_SETUP`'s answers is typed in the hidden field."""
