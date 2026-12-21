@@ -48,11 +48,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/aiEng-Omar/samt"
-Source = "https://github.com/aiEng-Omar/samt"
-Issues = "https://github.com/aiEng-Omar/samt/issues"
-Documentation = "https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md"
-"Launch notes" = "https://github.com/aiEng-Omar/samt/blob/main/docs/launch-notes.md"
+Homepage = "https://github.com/aiengomar/samt"
+Source = "https://github.com/aiengomar/samt"
+Issues = "https://github.com/aiengomar/samt/issues"
+Documentation = "https://github.com/aiengomar/samt/blob/main/docs/guide.md"
+"Launch notes" = "https://github.com/aiengomar/samt/blob/main/docs/launch-notes.md"
 
 [project.scripts]
 samt = "samt.cli:main"

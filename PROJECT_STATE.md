@@ -3736,6 +3736,7 @@ cannot be contradicted by a failing command.
 - 2026-11-29 -- the package version set to 0.1.0rc2 for the second TestPyPI dry run (the tag v0.1.0rc1 is not reused; offline, no model called, no tag made), on `main`: `pyproject.toml` -- `version` from `0.1.0rc1` to `0.1.0rc2`; `uv.lock` -- samt's entry relocked to `0.1.0rc2` by `uv lock`.
 - 2026-11-29 -- the package version set to 0.1.0 for the release to PyPI, after the TestPyPI dry run of 0.1.0rc2 (offline, no model called, no tag made), on `main`: `pyproject.toml` -- `version` from `0.1.0rc2` to `0.1.0`; `uv.lock` -- samt's entry relocked to `0.1.0` by `uv lock`.
 - 2026-12-07 -- a link to the six-page overview PDF, attached to the v0.1.0 release (offline, no model called, the PDF not added to the repository), on `main`: `README.md` -- one line after the first picture.
+- 2026-12-21 -- the GitHub owner's new name, `aiengomar`, in every address (offline, no model called, no tag made), on `main` as asked: `README.md` -- every github.com and raw.githubusercontent.com address, the logo's and the picture's included; `pyproject.toml` -- the five `[project.urls]`; `tests/test_pyproject.py` -- `REPOSITORY`; `tests/test_readme.py` -- `BLOB` and `RAW`. `LICENSE` unchanged.
 
 ## Structure notes
 src-layout: package at `src/samt/`, built by `uv_build`, entry point

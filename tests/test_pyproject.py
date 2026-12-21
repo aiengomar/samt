@@ -53,7 +53,7 @@ def test_the_author_is_the_name_on_the_license():
 
 # --- step 5: what PyPI shows ----------------------------------------------------
 
-REPOSITORY = "https://github.com/aiEng-Omar/samt"
+REPOSITORY = "https://github.com/aiengomar/samt"
 
 
 def test_the_description_is_the_first_line_and_not_uvs_placeholder():

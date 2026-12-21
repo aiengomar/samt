@@ -16,8 +16,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 README = REPO / "README.md"
-BLOB = "https://github.com/aiEng-Omar/samt/blob/main/"
-RAW = "https://raw.githubusercontent.com/aiEng-Omar/samt/main/"
+BLOB = "https://github.com/aiengomar/samt/blob/main/"
+RAW = "https://raw.githubusercontent.com/aiengomar/samt/main/"
 
 NAME = "سمت"
 """سمت: SEEN, MEEM, TEH; no article, no diacritics."""

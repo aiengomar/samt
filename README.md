@@ -1,10 +1,10 @@
-# <img src="https://raw.githubusercontent.com/aiEng-Omar/samt/main/docs/images/logo.png" alt="samt logo" height="64"> samt
+# <img src="https://raw.githubusercontent.com/aiengomar/samt/main/docs/images/logo.png" alt="samt logo" height="64"> samt
 
 **Your coding agent says it is done. samt checks whether it really is.**
 
-<img src="https://raw.githubusercontent.com/aiEng-Omar/samt/main/docs/images/caught.svg" alt="The samt window. The agent's notes say save() is done. The code has no save(). samt shows CONTRADICTED at the top." width="100%">
+<img src="https://raw.githubusercontent.com/aiengomar/samt/main/docs/images/caught.svg" alt="The samt window. The agent's notes say save() is done. The code has no save(). samt shows CONTRADICTED at the top." width="100%">
 
-📄 [Read the six-page overview (PDF)](https://github.com/aiEng-Omar/samt/releases/download/v0.1.0/samt-overview.pdf)
+📄 [Read the six-page overview (PDF)](https://github.com/aiengomar/samt/releases/download/v0.1.0/samt-overview.pdf)
 
 *The agent's notes say `save()` is done. The code has no `save()`. samt says so, at the top.*
 
@@ -106,20 +106,20 @@ You paste the key once. It is kept outside your project, in your system's keycha
 
 | | What it does | Cost |
 |---|---|---|
-| [Check](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#verdicts) (`samt check`, or `shift+c` in the window) | checks every line of your goal, and your agent's notes, against the code; runs the tests the goal names once you allow it | free when every line quotes a command or a function; otherwise one AI call, under a cent to a few cents |
-| [Real-test check](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#does-the-test-mean-anything-load-bearing-probes) (part of the check) | on a line that names a test command and a function, breaks the function on a copy and runs the tests again, to see if they really test it (Python) | free; takes test time |
-| [Reviewer agents](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#agents) (`samt agents`) | three AI reviewers read what changed: does the code do what the goal says, can the tests fail, did the work break a rule your goal sets, such as "no network request"; a fourth keeps or drops what they found | a few cents |
-| [Next instruction](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#next) (`samt next`) | writes the next instruction for your coding agent from what samt found; you approve each one before your agent sees it | under a cent each; free with `--template` |
-| [Goal draft](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#drafting-the-goal) (`samt init --write --draft`, or the window's first questions) | turns a sentence or two about your project into a goal you read, change and approve | about a cent |
-| [Hooks](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#hooks) (`samt hooks --install`) | samt runs before each commit and whenever your coding agent stops, and tells the agent what to look at | free; in Automatic mode, within your daily budget |
-| [The loop](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#hooks) (Automatic mode, with the hooks) | when your agent stops after changing files, samt checks, reviews, and hands back what it found, up to three rounds a task | within your daily budget |
-| [Modes and budget](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#setup-and-modes) (`samt setup`) | Manual: you start every step. Balanced: free checks run on their own; tests and AI steps wait for you. Automatic: AI steps run on their own within a daily amount you type; a few always ask | you set the amount |
-| [Ask in plain words](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#the-window) | type "check" or "run the agents" in the window, in any language; samt starts that step, or answers your question | under a cent to read what you typed; the step costs what it costs |
-| [Hidden tests](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#a-check-the-agent-cannot-see-or-edit-sealed-tests) (`samt seal`) | a test you approve, kept outside your project and out of everything samt shows your agent (Python) | cents to write |
-| [History](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#history) (`samt history`) | every run, each line of your goal over time, and what samt spent | free |
-| [Doctor](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#doctor) (`samt doctor`) | checks that samt can run here: your key, your model and the two files | free with `--offline`; otherwise one tiny AI call |
-| [MCP server](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#mcp-server) (`samt mcp`) | lets your coding agent ask samt where the project stands | free; a full report costs what a check costs |
-| [Measure](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#measure) (`samt measure`) | tests the AI model you chose on samt's sample projects before you trust it | cents; said before it asks |
+| [Check](https://github.com/aiengomar/samt/blob/main/docs/guide.md#verdicts) (`samt check`, or `shift+c` in the window) | checks every line of your goal, and your agent's notes, against the code; runs the tests the goal names once you allow it | free when every line quotes a command or a function; otherwise one AI call, under a cent to a few cents |
+| [Real-test check](https://github.com/aiengomar/samt/blob/main/docs/guide.md#does-the-test-mean-anything-load-bearing-probes) (part of the check) | on a line that names a test command and a function, breaks the function on a copy and runs the tests again, to see if they really test it (Python) | free; takes test time |
+| [Reviewer agents](https://github.com/aiengomar/samt/blob/main/docs/guide.md#agents) (`samt agents`) | three AI reviewers read what changed: does the code do what the goal says, can the tests fail, did the work break a rule your goal sets, such as "no network request"; a fourth keeps or drops what they found | a few cents |
+| [Next instruction](https://github.com/aiengomar/samt/blob/main/docs/guide.md#next) (`samt next`) | writes the next instruction for your coding agent from what samt found; you approve each one before your agent sees it | under a cent each; free with `--template` |
+| [Goal draft](https://github.com/aiengomar/samt/blob/main/docs/guide.md#drafting-the-goal) (`samt init --write --draft`, or the window's first questions) | turns a sentence or two about your project into a goal you read, change and approve | about a cent |
+| [Hooks](https://github.com/aiengomar/samt/blob/main/docs/guide.md#hooks) (`samt hooks --install`) | samt runs before each commit and whenever your coding agent stops, and tells the agent what to look at | free; in Automatic mode, within your daily budget |
+| [The loop](https://github.com/aiengomar/samt/blob/main/docs/guide.md#hooks) (Automatic mode, with the hooks) | when your agent stops after changing files, samt checks, reviews, and hands back what it found, up to three rounds a task | within your daily budget |
+| [Modes and budget](https://github.com/aiengomar/samt/blob/main/docs/guide.md#setup-and-modes) (`samt setup`) | Manual: you start every step. Balanced: free checks run on their own; tests and AI steps wait for you. Automatic: AI steps run on their own within a daily amount you type; a few always ask | you set the amount |
+| [Ask in plain words](https://github.com/aiengomar/samt/blob/main/docs/guide.md#the-window) | type "check" or "run the agents" in the window, in any language; samt starts that step, or answers your question | under a cent to read what you typed; the step costs what it costs |
+| [Hidden tests](https://github.com/aiengomar/samt/blob/main/docs/guide.md#a-check-the-agent-cannot-see-or-edit-sealed-tests) (`samt seal`) | a test you approve, kept outside your project and out of everything samt shows your agent (Python) | cents to write |
+| [History](https://github.com/aiengomar/samt/blob/main/docs/guide.md#history) (`samt history`) | every run, each line of your goal over time, and what samt spent | free |
+| [Doctor](https://github.com/aiengomar/samt/blob/main/docs/guide.md#doctor) (`samt doctor`) | checks that samt can run here: your key, your model and the two files | free with `--offline`; otherwise one tiny AI call |
+| [MCP server](https://github.com/aiengomar/samt/blob/main/docs/guide.md#mcp-server) (`samt mcp`) | lets your coding agent ask samt where the project stands | free; a full report costs what a check costs |
+| [Measure](https://github.com/aiengomar/samt/blob/main/docs/guide.md#measure) (`samt measure`) | tests the AI model you chose on samt's sample projects before you trust it | cents; said before it asks |
 
 ## Does it work on real code?
 
@@ -127,37 +127,37 @@ You paste the key once. It is kept outside your project, in your system's keycha
 samt checked five functions in Flask's command-line code against their test file.
 Three were really tested. Two were not, and we confirmed both by reading the tests.
 Then a planted false "done" was caught, as above, with no model call.
-[Details.](https://github.com/aiEng-Omar/samt/blob/main/docs/launch-notes.md#flask-2026-11-12)
+[Details.](https://github.com/aiengomar/samt/blob/main/docs/launch-notes.md#flask-2026-11-12)
 
 **Rich.**
 A coding agent added two export functions to Rich, while six existing behaviours had to keep working.
 samt showed that the new tests really run the new code, and that all six behaviours held.
-[Details.](https://github.com/aiEng-Omar/samt/blob/main/docs/launch-notes.md#rich-2026-11-14)
+[Details.](https://github.com/aiengomar/samt/blob/main/docs/launch-notes.md#rich-2026-11-14)
 
 **Six libraries, 110 functions.**
 click, Jinja, attrs, Werkzeug, more-itertools and FastAPI.
 samt found two public functions that no test runs at all: `click.get_app_dir` and `jinja2.clear_caches`.
 We confirmed both by breaking each one and running the library's whole test suite.
 samt raised no false alarm.
-[Details.](https://github.com/aiEng-Omar/samt/blob/main/docs/launch-notes.md#six-libraries-110-functions-2026-11-16)
+[Details.](https://github.com/aiengomar/samt/blob/main/docs/launch-notes.md#six-libraries-110-functions-2026-11-16)
 
 ## Built with Claude Code
 
 samt was built by Claude Code (Opus and Sonnet), with samt watching it: since at least 2026-10-22, every commit but two, and every stop of the agent, went through samt's own checks.
 The two were amends made with `--no-verify` on 2026-11-10, and PROJECT_STATE.md records them.
-The log is in [PROJECT_STATE.md](https://github.com/aiEng-Omar/samt/blob/main/PROJECT_STATE.md).
+The log is in [PROJECT_STATE.md](https://github.com/aiengomar/samt/blob/main/PROJECT_STATE.md).
 
 ## What samt does not do
 
 - It does not write code or fix your project.
 - It does not judge whether code is good. It checks what your goal says.
 - It cannot stop an agent that is set on cheating, for example one that edits samt's own files.
-  [What it does and does not catch.](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md#samt-and-an-agent-determined-to-cheat)
+  [What it does and does not catch.](https://github.com/aiengomar/samt/blob/main/docs/guide.md#samt-and-an-agent-determined-to-cheat)
 
 ## More
 
-The [guide](https://github.com/aiEng-Omar/samt/blob/main/docs/guide.md) has every command, every option and the window's keys.
-How samt did on real projects is in the [launch notes](https://github.com/aiEng-Omar/samt/blob/main/docs/launch-notes.md).
+The [guide](https://github.com/aiengomar/samt/blob/main/docs/guide.md) has every command, every option and the window's keys.
+How samt did on real projects is in the [launch notes](https://github.com/aiengomar/samt/blob/main/docs/launch-notes.md).
 
 ## The name
 
@@ -165,4 +165,4 @@ How samt did on real projects is in the [launch notes](https://github.com/aiEng-
 
 ## License
 
-[MIT](https://github.com/aiEng-Omar/samt/blob/main/LICENSE). The picture at the top was made with Textual's screenshot of the window on a small sample project.
+[MIT](https://github.com/aiengomar/samt/blob/main/LICENSE). The picture at the top was made with Textual's screenshot of the window on a small sample project.
