@@ -316,14 +316,14 @@ def setup_screens(monkeypatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setenv("GEMINI_API_KEY", "gm-test")
     use_client(monkeypatch, FakeClient(probe_answer(cost=0.000021)))
     first = git_dir(sampled(tmp_path / "first"))
-    shown["first"] = runner.invoke(setup_app, [str(first)], input="\n\n\nbalanced\ny\n\ny\ny\n")
+    shown["first"] = runner.invoke(setup_app, [str(first)], input="\n\n\nbalanced\ny\n\ny\n\ny\n")
     shown["first root"] = first
     monkeypatch.delenv("GEMINI_API_KEY")
     keystore.forget((KEY_ENV,))
 
     monkeypatch.setenv(KEY_ENV, "sk-or-shell-0123456789")
-    shown["automatic"] = runner.invoke(setup_app, [str(sampled(tmp_path / "auto"))], input="\n\nautomatic\nn\nn\n5\n\n")
-    shown["manual"] = runner.invoke(setup_app, [str(sampled(tmp_path / "manual"))], input="\nnone\nmanual\nn\n")
+    shown["automatic"] = runner.invoke(setup_app, [str(sampled(tmp_path / "auto"))], input="\n\nautomatic\nn\nn\n\n5\n\n")
+    shown["manual"] = runner.invoke(setup_app, [str(sampled(tmp_path / "manual"))], input="\nnone\nmanual\nn\n\n")
     use_client(monkeypatch, FakeClient(error=status_error(401)))
     shown["probe fails"] = runner.invoke(
         setup_app, [str(sampled(tmp_path / "fails")), "--mode", "balanced", "--no-run-tests", "--no-hooks"], input="\n\ny\n"
@@ -333,7 +333,7 @@ def setup_screens(monkeypatch, tmp_path: Path) -> dict[str, Any]:
         named.setenv("SAMT_PROVIDER", "openai")
         named.setenv("OPENAI_API_KEY", "sk-test")
         named.setenv("SAMT_MODEL", "gpt-4.1-mini")
-        shown["priced"] = runner.invoke(setup_app, [str(sampled(tmp_path / "priced"))], input="balanced\nn\nn\n0.4\n1.6\n\n")
+        shown["priced"] = runner.invoke(setup_app, [str(sampled(tmp_path / "priced"))], input="balanced\nn\nn\n\n0.4\n1.6\n\n")
     return shown
 
 

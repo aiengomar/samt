@@ -96,7 +96,8 @@ async def test_the_users_run_y_at_the_review_with_focus_on_the_transcript_writes
         app.query_one("#talk-guide .said", Transcript).focus()
         await _settled()
         await pilot.press("y")
-        await reached(app, pilot, _asking(app, samt.cli.READY_QUESTION))
+        # The next screen since the drift question joined the guide.
+        await reached(app, pilot, _asking(app, samt.cli.DRIFT_QUESTION))
         assert app.session.pane == "guide", "a pane letter opened a pane over the guide"
     assert (tmp_path / FINAL_RESULT).exists()
 

@@ -166,13 +166,13 @@ def own_goal(root: Path) -> None:
 
 def test_each_screen_appears_only_while_its_fact_is_missing(tmp_path: Path, unkeyed, keyed):
     facts = guide_facts(tmp_path)
-    assert guide_steps(facts) == ("goal", "ready")
+    assert guide_steps(facts) == ("goal", "drift", "ready")
     own_goal(tmp_path)
-    assert guide_steps(guide_facts(tmp_path)) == ("ready",)
+    assert guide_steps(guide_facts(tmp_path)) == ("drift", "ready")
 
 
 def test_without_a_key_the_key_screen_comes_first(tmp_path: Path, unkeyed):
-    assert guide_steps(guide_facts(tmp_path)) == ("key", "goal", "ready")
+    assert guide_steps(guide_facts(tmp_path)) == ("key", "goal", "drift", "ready")
 
 
 def test_the_welcome_is_one_question_one_line_and_two_rows_and_its_status_counts_the_steps(tmp_path: Path, keyed):
@@ -182,7 +182,7 @@ def test_the_welcome_is_one_question_one_line_and_two_rows_and_its_status_counts
     assert welcome[:4] == [samt.cli.WELCOME_TITLE, "", f"  {samt.cli.WELCOME}", ""]
     rows = [line for line in welcome if line[:2] in ("▸ ", "  ") and line[2:].split("  ", 1)[-1] in (SET_UP_ROW, NOT_NOW_HOME)]
     assert rows == [f"▸ y  {SET_UP_ROW}", f"  n  {NOT_NOW_HOME}"]
-    assert scripted.statuses[0] == "1 step · key and goal found"
+    assert scripted.statuses[0] == "2 steps · key and goal found"
     assert scripted.marks[0] == ""  # the header says `not set up`
     assert not (tmp_path / PROJECT_STATE).exists()
 
@@ -227,7 +227,7 @@ def test_every_screen_is_one_question_fits_80_columns_and_says_no_internal_word(
     key = scripted.screens()[1]
     assert key[0] == "Paste your OpenRouter key"
     assert flat(key[2:4]) == "No key yet? Make one at openrouter.ai/keys, or press Enter to go on without one."
-    assert "step 1 of 3" in scripted.marks
+    assert "step 1 of 4" in scripted.marks
     assert any(status.startswith("Nothing shows as you type · Enter stores it in ") for status in scripted.statuses)
 
 
@@ -247,7 +247,7 @@ def test_the_key_screens_plain_line_says_a_refusal_or_a_key_already_stored():
 def test_a_key_typed_is_stored_the_next_screen_opens_at_once_and_its_status_says_where(tmp_path: Path, unkeyed, no_git):
     own_goal(tmp_path)
     # Set up; the key; n at the last screen -- no screen waits after the key.
-    scripted = run(tmp_path, ["", "sk-or-typed-in-the-guide", "n"], window=True, home=True)
+    scripted = run(tmp_path, ["", "sk-or-typed-in-the-guide", "", "n"], window=True, home=True)
     assert keystore.held().get(KEY_ENV) is not None
     assert scripted.screen_of(samt.cli.READY_QUESTION)
     # Said for a moment on the next screen's status row (`Talk.flash`).
@@ -268,8 +268,8 @@ def a_python_project(root: Path) -> None:
 
 
 def test_an_empty_enter_with_no_key_goes_on_to_write_the_goal_yourself_and_stores_nothing(tmp_path: Path, unkeyed, no_git):
-    # Set up; Enter on the key screen with nothing typed; the scaffold; Ready.
-    scripted = run(tmp_path, ["", "", "", ""], window=True, home=True)
+    # Set up; Enter on the key screen with nothing typed; the scaffold; drift; Ready.
+    scripted = run(tmp_path, ["", "", "", "", ""], window=True, home=True)
     key = scripted.screen_of("Paste your OpenRouter key")
     _one_question(key)
     assert "or press Enter to go on without one." in flat(key)
@@ -279,8 +279,8 @@ def test_an_empty_enter_with_no_key_goes_on_to_write_the_goal_yourself_and_store
     _one_question(scripted.screen_of(samt.cli.YOURSELF_QUESTION), width=False)
     assert scripted.flashed[0] == "no key: the free checks work; drafting and the agents wait for one"
     assert keystore.held() == {}
-    # The step marks count the key: three steps, as the welcome said.
-    assert scripted.marks[1:4] == ["step 1 of 3", "step 2 of 3", "step 3 of 3"]
+    # The step marks count the key: four steps, as the welcome said.
+    assert scripted.marks[1:5] == ["step 1 of 4", "step 2 of 4", "step 3 of 4", "step 4 of 4"]
     # Ready records the setup, and nothing paid: no destination, no bound key.
     consent = trust.load(tmp_path)[0]
     assert consent.set_up and consent.mode == samt.setup.GUIDE_MODE
@@ -290,20 +290,20 @@ def test_an_empty_enter_with_no_key_goes_on_to_write_the_goal_yourself_and_store
 
 def test_with_no_key_the_budget_is_not_asked_even_where_a_price_is_listed(tmp_path: Path, unkeyed, no_git, priced):
     own_goal(tmp_path)
-    assert guide_steps(guide_facts(tmp_path)) == ("key", "ready")
-    scripted = run(tmp_path, ["", "", ""], window=True, home=True)
+    assert guide_steps(guide_facts(tmp_path)) == ("key", "drift", "ready")
+    scripted = run(tmp_path, ["", "", "", ""], window=True, home=True)
     titles = [shown[0] for shown in scripted.screens() if shown]
     assert not any(title.startswith("Let samt spend") for title in titles)
-    assert scripted.marks[1:3] == ["step 1 of 2", "step 2 of 2"]
+    assert scripted.marks[1:4] == ["step 1 of 3", "step 2 of 3", "step 3 of 3"]
     consent = trust.load(tmp_path)[0]
     assert consent.set_up and consent.mode == "balanced" and consent.destination is None
 
 
 def test_a_key_typed_where_a_price_is_listed_adds_the_budget_after_the_key(tmp_path: Path, unkeyed, no_git, priced):
     own_goal(tmp_path)
-    scripted = run(tmp_path, ["", "sk-or-typed-in-the-guide", "n", "n"], window=True, home=True)
+    scripted = run(tmp_path, ["", "sk-or-typed-in-the-guide", "n", "", "n"], window=True, home=True)
     assert scripted.screen_of("Let samt spend up to $0.40 a day without asking?")
-    assert scripted.marks[1:4] == ["step 1 of 2", "step 2 of 3", "step 3 of 3"]
+    assert scripted.marks[1:5] == ["step 1 of 3", "step 2 of 4", "step 3 of 4", "step 4 of 4"]
 
 
 def test_with_a_key_stored_for_the_provider_an_empty_enter_keeps_it(tmp_path: Path, unkeyed, no_git, monkeypatch):
@@ -313,7 +313,7 @@ def test_with_a_key_stored_for_the_provider_an_empty_enter_keeps_it(tmp_path: Pa
     own_goal(tmp_path)
     names = [facts.provider.name for facts in samt.cli.provider_rows()]
     # Set up; o, OpenAI; Enter keeps the key stored for it; n at Ready.
-    scripted = run(tmp_path, ["", "o", str(names.index("openai") + 1), "", "n"], window=True, home=True)
+    scripted = run(tmp_path, ["", "o", str(names.index("openai") + 1), "", "", "n"], window=True, home=True)
     stored = scripted.screen_of("Paste your OpenAI key")
     assert "Enter keeps it." in flat(stored)
     assert samt.cli.KEY_KEYS in scripted.hints
@@ -335,7 +335,7 @@ def test_the_key_screens_plain_line_fits_80_columns_for_every_provider():
 def test_at_a_terminal_setup_goes_on_without_a_key(tmp_path: Path, unkeyed, no_git):
     # `samt setup` on a folder not set up starts at the key screen; scripted
     # answers, never this shell's terminal.
-    scripted = run(tmp_path, ["", "", ""], start="key")
+    scripted = run(tmp_path, ["", "", "", ""], start="key")
     said = scripted.lines
     assert "Paste your OpenRouter key" in said
     assert f"  {samt.cli.NO_KEY_SAID}" in said
@@ -351,7 +351,7 @@ def test_after_a_keyless_setup_the_scaffold_is_checked_without_a_model_and_its_r
     from test_cli import _Untouchable
 
     a_python_project(tmp_path)
-    run(tmp_path, ["", "", "", ""], window=True, home=True)
+    run(tmp_path, ["", "", "", "", ""], window=True, home=True)
     assert "- `pytest` passes" in (tmp_path / FINAL_RESULT).read_text(encoding="utf-8")
     ran: list[tuple[str, ...]] = []
 
@@ -542,19 +542,20 @@ def test_one_enter_does_it_all_and_the_first_commit_would_pass(tmp_path: Path, k
     )
     monkeypatch.setattr(samt.cli, "git_on_path", lambda: True)
     monkeypatch.setattr(samt.cli, "git_init", git_init)
-    scripted = run(tmp_path, ["", ""], window=True, home=True)
+    scripted = run(tmp_path, ["", "", ""], window=True, home=True)
     shown = scripted.screen_of(samt.cli.READY_QUESTION)
     _one_question(shown, plain=False)
     ready = flat(shown)
     assert "git start a repository" in ready and ".gitignore ignore .venv/" in ready
     assert "RUNS YOUR TESTS: your goal's command, on each check" in ready
     assert "snapshot note the files as they are, to see what changes later" in ready
+    assert f"drift {samt.setup.DRIFT_LINE}" in ready
     assert "mode" not in ready.split()  # the mode is no line here any more
     assert [line for line in shown if line.startswith("▸ ")] == ["▸ y  Yes, do all of it"]
     assert samt.cli.READY_STATUS in scripted.statuses
     doing = flat(scripted.screens()[-1])
     assert doing.startswith(samt.cli.DOING_TITLE)
-    for done in ("✓ git started", "✓ .gitignore created", "✓ CLAUDE.md note added", "✓ hooks installed", "✓ tests on", "✓ state PROJECT_STATE.md written", "✓ snapshot"):
+    for done in ("✓ git started", "✓ .gitignore created", "✓ CLAUDE.md note added", "✓ hooks installed", "✓ tests on", "✓ drift watched", "✓ state PROJECT_STATE.md written", "✓ snapshot"):
         assert done in doing, done
     assert calls == [tmp_path]
     assert samt.cli.GIT_INIT == ("git", "init")
@@ -587,7 +588,7 @@ def test_the_ready_lines_say_each_case_in_the_plans_words():
 def test_without_git_on_path_the_git_line_is_absent_and_the_rest_runs(tmp_path: Path, keyed, no_git):
     own_goal(tmp_path)
     (tmp_path / ".gitignore").write_text("mine\n", encoding="utf-8")
-    scripted = run(tmp_path, ["", ""], window=True, home=True)
+    scripted = run(tmp_path, ["", "", ""], window=True, home=True)
     ready = "\n".join(scripted.screen_of(samt.cli.READY_QUESTION))
     assert "start a repository" not in ready and "ignore" not in ready
     assert (tmp_path / ".gitignore").read_text(encoding="utf-8") == "mine\n"
@@ -596,13 +597,15 @@ def test_without_git_on_path_the_git_line_is_absent_and_the_rest_runs(tmp_path: 
 
 def test_n_writes_nothing_and_c_asks_line_by_line(tmp_path: Path, keyed, no_git):
     own_goal(tmp_path)
-    run(tmp_path, ["", "n"], window=True, home=True)
+    run(tmp_path, ["", "", "n"], window=True, home=True)
     assert sorted(path.name for path in tmp_path.iterdir()) == [FINAL_RESULT]
     # c: no to the note, then today's mode question (Enter keeps balanced), the
-    # tests (Enter keeps yes), the timeout, the hooks; no state file; no snapshot.
-    scripted = run(tmp_path, ["", "c", "n", "", "", "", "", "n", "n"], window=True, home=True)
+    # tests (Enter keeps yes), the timeout, the hooks, the drift question
+    # (Enter keeps the drift screen's yes); no state file; no snapshot.
+    scripted = run(tmp_path, ["", "", "c", "n", "", "", "", "", "", "n", "n"], window=True, home=True)
     assert "Mode? Enter keeps balanced; or manual, balanced or automatic: " in scripted.asked
-    assert trust.load(tmp_path)[0].set_up
+    assert "Watch for drift? Enter is yes [Y/n] " in scripted.asked
+    assert trust.load(tmp_path)[0].set_up and trust.load(tmp_path)[0].lanes is True
     assert not (tmp_path / PROJECT_STATE).exists()
 
 
@@ -612,8 +615,8 @@ def test_quitting_after_the_review_starts_again_at_the_last_screen(tmp_path: Pat
     use_client(monkeypatch, ScriptedClient(drafted()))
     # Set up, the description, the runner, the review's y; then end of input.
     run(tmp_path, ["", "a todo app", "", "y"], window=True, home=True)
-    scripted = run(tmp_path, ["", "n"], window=True, home=True)
-    assert [mark for mark in scripted.marks if mark] == ["step 1 of 1"]
+    scripted = run(tmp_path, ["", "", "n"], window=True, home=True)
+    assert [mark for mark in scripted.marks if mark] == ["step 1 of 2", "step 2 of 2"]
     assert scripted.screen_of(samt.cli.READY_QUESTION)
 
 
@@ -631,12 +634,13 @@ def test_gitignore_names_come_from_the_skipped_directories(tmp_path: Path):
 def test_init_write_at_a_terminal_shows_the_same_screens_and_closes_with_the_first_message(tmp_path: Path, keyed, no_git, monkeypatch):
     monkeypatch.setattr(samt.setup, "interactive", lambda: True)
     own_goal(tmp_path)
-    result = runner.invoke(init_app, [str(tmp_path), "--write"], input="\n\n")
+    result = runner.invoke(init_app, [str(tmp_path), "--write"], input="\n\n\n")
     assert result.exit_code == EXIT_OK, result.stderr
     out = result.output
     assert out.index(samt.cli.WELCOME_TITLE) < out.index(samt.cli.READY_QUESTION) < out.index("Next")
     assert notes.FIRST_MESSAGE in out
-    assert "1 step · key and goal found" in out  # the status row, a line at a terminal
+    assert "2 steps · key and goal found" in out  # the status row, a line at a terminal
+    assert out.index(samt.cli.DRIFT_QUESTION) < out.index(samt.cli.READY_QUESTION)
     assert "Run samt check to see where it stands" in out
     assert trust.load(tmp_path)[0].set_up
 
@@ -647,15 +651,16 @@ def test_the_terminal_guide_prints_the_window_s_screens_in_the_same_order(tmp_pa
     (tmp_path / "w").mkdir()
     (tmp_path / "t").mkdir()
     use_client(monkeypatch, ScriptedClient(drafted()))
-    window = run(tmp_path / "w", ["", "a todo app", "", "y", "n"], window=True, home=True)
+    window = run(tmp_path / "w", ["", "a todo app", "", "y", "", "n"], window=True, home=True)
     use_client(monkeypatch, ScriptedClient(drafted()))
-    terminal = run(tmp_path / "t", ["", "a todo app", "", "y", "n"])
+    terminal = run(tmp_path / "t", ["", "a todo app", "", "y", "", "n"])
     titles = [shown[0] for shown in window.screens() if shown[0]]  # the review opens on its draft
     said = terminal.lines
     at = [said.index(title) for title in titles if title in said]
     assert len(at) == len(titles) and at == sorted(at), titles
     # The terminal says the step mark and the status where the window has a header and a row.
-    assert "step 1 of 2" in said and any(line.startswith("  Priced by the provider · openai/gpt-6-luna") for line in said)
+    assert samt.cli.DRIFT_QUESTION in titles
+    assert "step 1 of 3" in said and any(line.startswith("  Priced by the provider · openai/gpt-6-luna") for line in said)
     # Each of the draft's calls has its line at a terminal, the first's too.
     assert any(line.startswith("samt: calling openai/gpt-6-luna: call 1 of at most") for line in said)
 
@@ -752,7 +757,7 @@ async def test_the_window_walks_a_new_folder_from_the_welcome_to_home(tmp_path: 
         assert app.session.pane == "guide" and app.screen.has_class("-guide")
         hints = str(app.query_one("#hints", samt.watch.Static).content)
         assert hints == "↑↓ enter choose  ctrl+q quit"
-        assert guide_status() == "3 steps, about three minutes"
+        assert guide_status() == "4 steps, about four minutes"
         assert samt.watch.header_right(app.session) == [samt.watch.NOT_SET_UP]
         talked = app.session.talks["guide"]
         assert talked.choice_block() == [f"▸ y  {SET_UP_ROW}", f"  n  {NOT_NOW_HOME}"]
@@ -763,7 +768,7 @@ async def test_the_window_walks_a_new_folder_from_the_welcome_to_home(tmp_path: 
         await _enter(pilot)
         await reached(app, pilot, asking("openrouter.ai/keys"))
         assert isinstance(app.focused, samt.watch.HiddenField)
-        assert samt.watch.header_right(app.session) == ["step 1 of 3"]
+        assert samt.watch.header_right(app.session) == ["step 1 of 4"]
         assert guide_status().startswith("Nothing shows as you type · Enter stores it in ")
         await _shot(app, "2-key", size)
         # o: another provider, a screen of its own; Escape is the key again.
@@ -783,7 +788,7 @@ async def test_the_window_walks_a_new_folder_from_the_welcome_to_home(tmp_path: 
         assert app.focused.placeholder == ""
         # Said for a moment: after `SAID_SECONDS`, or at a key, the price.
         await reached(app, pilot, lambda: guide_status() == "Priced by the provider · openai/gpt-6-luna at openrouter.ai · today $0.00", timeout=10)
-        assert samt.watch.header_right(app.session) == ["step 2 of 3"]
+        assert samt.watch.header_right(app.session) == ["step 2 of 4"]
         await _shot(app, "3-describe", size)
         app.focused.value = "a todo app"
         await _enter(pilot)
@@ -804,6 +809,14 @@ async def test_the_window_walks_a_new_folder_from_the_welcome_to_home(tmp_path: 
         await _shot(app, "3c-change", size)
         await pilot.press("escape")
         await reached(app, pilot, asking("Write this to FINAL_RESULT.md?"))
+        await asyncio.sleep(samt.watch.QUESTION_SETTLE + 0.05)
+        await pilot.press("y")
+        # The drift screen: one key, the mark on yes.
+        await reached(app, pilot, asking(samt.cli.DRIFT_QUESTION))
+        assert talked.letters == samt.cli.DRIFT_LETTERS and talked.chosen == 0
+        assert samt.watch.header_right(app.session) == ["step 3 of 4"]
+        assert guide_status() == samt.cli.DRIFT_STATUS
+        await _shot(app, "3d-drift", size)
         await asyncio.sleep(samt.watch.QUESTION_SETTLE + 0.05)
         await pilot.press("y")
         await reached(app, pilot, asking(samt.cli.READY_QUESTION))
@@ -835,6 +848,7 @@ async def test_the_window_walks_a_new_folder_from_the_welcome_to_home(tmp_path: 
     assert "samt:agent" in (tmp_path / "CLAUDE.md").read_text(encoding="utf-8")
     consent = trust.load(tmp_path)[0]
     assert consent.set_up and consent.mode == "balanced" and consent.run_tests and consent.hooks
+    assert consent.lanes is True
     assert baseline.exists(tmp_path)
     assert not sync.plan(tmp_path).changed
 
@@ -889,8 +903,10 @@ async def test_in_the_window_an_empty_enter_on_the_key_screen_goes_on_without_a_
         await _enter(pilot)
         await reached(app, pilot, asking(samt.cli.YOURSELF_QUESTION))
         await reached(app, pilot, lambda: guide_status() == samt.cli.NO_KEY_SAID, timeout=10)
-        assert samt.watch.header_right(app.session) == ["step 2 of 3"]
+        assert samt.watch.header_right(app.session) == ["step 2 of 4"]
         assert keystore.held() == {}
+        await _enter(pilot)
+        await reached(app, pilot, asking(samt.cli.DRIFT_QUESTION))
         await _enter(pilot)
         await reached(app, pilot, asking(samt.cli.READY_QUESTION))
         await _enter(pilot)
@@ -1023,7 +1039,7 @@ async def test_at_the_review_the_mark_moved_to_write_it_and_enter_writes(tmp_pat
         await pilot.press("up", "up")
         assert app.session.waiting.chosen == 0
         await pilot.press("enter")
-        await reached(app, pilot, waits(samt.cli.READY_QUESTION))
+        await reached(app, pilot, waits(samt.cli.DRIFT_QUESTION))
     assert (tmp_path / FINAL_RESULT).exists()
 
 
@@ -1056,8 +1072,8 @@ def priced(monkeypatch):
 
 def test_with_a_priced_destination_the_budget_is_asked_before_ready_and_enter_grants_nothing(tmp_path: Path, keyed, no_git, priced):
     own_goal(tmp_path)
-    assert guide_steps(guide_facts(tmp_path)) == ("budget", "ready")
-    scripted = run(tmp_path, ["", "", ""], window=True, home=True)
+    assert guide_steps(guide_facts(tmp_path)) == ("budget", "drift", "ready")
+    scripted = run(tmp_path, ["", "", "", ""], window=True, home=True)
     shown = scripted.screen_of("Let samt spend up to $0.40 a day without asking?")
     assert shown[:4] == [
         "Let samt spend up to $0.40 a day without asking?",
@@ -1071,7 +1087,7 @@ def test_with_a_priced_destination_the_budget_is_asked_before_ready_and_enter_gr
         "▸ n  No, ask me each time",
     ]
     assert "$0.40: about 20 rounds of a check and the agents, typically · each call recorded" in scripted.statuses
-    assert "step 1 of 2" in scripted.marks and "step 2 of 2" in scripted.marks
+    assert [mark for mark in scripted.marks if mark][:3] == ["step 1 of 3", "step 2 of 3", "step 3 of 3"]
     # Enter alone at S1: no budget, Balanced as before, and G4 is today's.
     assert samt.cli.READY_STATUS in scripted.statuses
     assert "budget" not in flat(scripted.screen_of(samt.cli.READY_QUESTION)).split()
@@ -1081,7 +1097,7 @@ def test_with_a_priced_destination_the_budget_is_asked_before_ready_and_enter_gr
 
 def test_y_records_automatic_with_the_suggested_figure_and_ready_says_it(tmp_path: Path, keyed, no_git, priced):
     own_goal(tmp_path)
-    scripted = run(tmp_path, ["", "y", ""], window=True, home=True)
+    scripted = run(tmp_path, ["", "y", "", ""], window=True, home=True)
     ready = flat(scripted.screen_of(samt.cli.READY_QUESTION))
     assert "budget up to $0.40 a day without asking; past it, samt asks" in ready
     assert ready.index("tests") < ready.index("budget") < ready.index("state")
@@ -1093,7 +1109,7 @@ def test_y_records_automatic_with_the_suggested_figure_and_ready_says_it(tmp_pat
 
 def test_o_reads_another_amount_and_refuses_zero_and_words(tmp_path: Path, keyed, no_git, priced):
     own_goal(tmp_path)
-    scripted = run(tmp_path, ["", "o", "0", "words", "$0.25", ""], window=True, home=True)
+    scripted = run(tmp_path, ["", "o", "0", "words", "$0.25", "", ""], window=True, home=True)
     amount = scripted.screen_of(samt.cli.AMOUNT_QUESTION)
     assert amount[:3] == [samt.cli.AMOUNT_QUESTION, "", "  Every call is still priced, recorded and shown."]
     assert ("", "$0.40") in scripted.examples
@@ -1114,7 +1130,7 @@ def test_escape_at_another_amount_goes_back_to_the_budget(tmp_path: Path, keyed,
 
 def test_without_a_listed_price_there_is_no_budget_screen(tmp_path: Path, keyed):
     own_goal(tmp_path)
-    assert guide_steps(guide_facts(tmp_path)) == ("ready",)  # offline: no list read, no price
+    assert guide_steps(guide_facts(tmp_path)) == ("drift", "ready")  # offline: no list read, no price
 
 
 def at_price(monkeypatch, input_per_million: float, output_per_million: float) -> None:
@@ -1162,3 +1178,96 @@ def test_the_suggested_figure_counts_the_typical_round_never_the_most(tmp_path: 
     check = samt.ledger.dollars_for(samt.ledger.Usage(1, samt.cli.request_tokens(request), samt.measure.TYPICAL["plain"].tokens_out), price)
     expected = math.ceil(round(samt.cli.BUDGET_ROUNDS * (check + typical) * 10, 6)) / 10
     assert samt.cli.suggested_budget(tmp_path) == min(max(expected, 0.10), 0.50)
+
+
+# --- the drift screen: setup's one question, asked in the guide too ---------------
+
+
+def test_the_drift_screen_is_one_question_one_key_and_enter_is_yes(tmp_path: Path, keyed, no_git):
+    own_goal(tmp_path)
+    scripted = run(tmp_path, ["", "", ""], window=True, home=True)
+    shown = scripted.screen_of(samt.cli.DRIFT_QUESTION)
+    _one_question(shown)
+    assert samt.cli.DRIFT_QUESTION == samt.setup.LANES_QUESTION == "Watch for drift?"
+    assert [line for line in shown if line[:2] in ("▸ ", "  ") and line[2:4] in ("y ", "n ")] == [
+        "▸ y  Yes, watch for drift",
+        "  n  No",
+    ]
+    assert samt.cli.DRIFT_STATUS in scripted.statuses
+    assert samt.cli.DRIFT_KEYS in scripted.hints
+    # It comes right before Ready, and Ready says the line it adds.
+    titles = [screen_[0] for screen_ in scripted.screens() if screen_]
+    assert titles.index(samt.cli.DRIFT_QUESTION) + 1 == titles.index(samt.cli.READY_QUESTION)
+    assert f"drift {samt.setup.DRIFT_LINE}" in flat(scripted.screen_of(samt.cli.READY_QUESTION))
+    consent = trust.load(tmp_path)[0]
+    assert consent.set_up and consent.lanes is True and consent.lane_limit is None
+
+
+def test_n_at_the_drift_screen_records_lanes_off_and_ready_has_no_drift_line(tmp_path: Path, keyed, no_git):
+    own_goal(tmp_path)
+    scripted = run(tmp_path, ["", "n", ""], window=True, home=True)
+    ready = flat(scripted.screen_of(samt.cli.READY_QUESTION))
+    assert "drift" not in ready.split()
+    assert "drift" not in flat(scripted.screens()[-1]).split()
+    consent = trust.load(tmp_path)[0]
+    assert consent.set_up and consent.lanes is False
+
+
+def test_the_drift_answer_is_recorded_only_with_the_setup(tmp_path: Path, keyed, no_git):
+    # Yes at the drift screen, then n at Ready: nothing at all is recorded.
+    own_goal(tmp_path)
+    run(tmp_path, ["", "y", "n"], window=True, home=True)
+    consent = trust.load(tmp_path)[0]
+    assert consent.set_at is None and consent.lanes is None
+
+
+def test_escape_at_the_drift_screen_goes_back_and_keeps_the_answer_as_its_mark(tmp_path: Path, keyed, no_git, priced):
+    own_goal(tmp_path)
+    # Set up; Enter at the budget (no); n at drift; Escape at Ready -> drift
+    # again, its mark now on n; Escape -> the budget; Enter; Enter keeps n; Ready.
+    scripted = run(tmp_path, ["", "", "n", None, None, "", "", ""], window=True, home=True)
+    titles = [shown[0] for shown in scripted.screens() if shown]
+    drift = [at for at, title in enumerate(titles) if title == samt.cli.DRIFT_QUESTION]
+    assert len(drift) == 3
+    assert titles[drift[1] + 1].startswith("Let samt spend")
+    again = scripted.screens()[drift[2]]
+    assert "▸ n  No" in again and "  y  Yes, watch for drift" in again
+    assert trust.load(tmp_path)[0].lanes is False
+
+
+def test_with_a_budget_the_drift_answer_is_recorded_with_automatic(tmp_path: Path, keyed, no_git, priced):
+    own_goal(tmp_path)
+    run(tmp_path, ["", "y", "", ""], window=True, home=True)
+    consent = trust.load(tmp_path)[0]
+    assert consent.mode == "automatic" and consent.lanes is True
+
+
+def test_at_a_terminal_the_drift_screen_prints_its_letters_and_one_key_answers(tmp_path: Path, keyed, no_git):
+    own_goal(tmp_path)
+    scripted = run(tmp_path, ["", "n", ""])
+    said = scripted.lines
+    at = said.index(samt.cli.DRIFT_QUESTION)
+    assert any(line.strip().startswith("y") and "Yes, watch for drift" in line for line in said[at:])
+    assert said.index(samt.cli.READY_QUESTION) > at
+    assert trust.load(tmp_path)[0].lanes is False
+
+
+def test_samt_setup_on_a_new_folder_asks_the_drift_question(tmp_path: Path, unkeyed, no_git, monkeypatch):
+    # `samt setup` on a folder not set up runs the guide from the key screen
+    # (`test_setup_on_a_folder_not_set_up_starts_at_the_key_screen`); scripted
+    # answers, as a hidden field reads none from a runner: no key, the
+    # scaffold, drift's n, Ready's Enter.
+    said = run(tmp_path, ["", "", "n", ""], start="key").lines
+    assert said.index("Paste your OpenRouter key") < said.index(samt.cli.DRIFT_QUESTION) < said.index(samt.cli.READY_QUESTION)
+    consent = trust.load(tmp_path)[0]
+    assert consent.set_up and consent.lanes is False
+
+
+def test_init_write_on_a_new_folder_asks_the_drift_question_and_enter_turns_it_on(tmp_path: Path, keyed, no_git, monkeypatch):
+    monkeypatch.setattr(samt.setup, "interactive", lambda: True)
+    own_goal(tmp_path)
+    result = runner.invoke(init_app, [str(tmp_path), "--write"], input="\n\n\n")
+    assert result.exit_code == EXIT_OK, result.stderr
+    assert samt.cli.DRIFT_QUESTION in result.output
+    assert trust.load(tmp_path)[0].lanes is True
+

@@ -4135,7 +4135,7 @@ NOT_NOW_SAID = "nothing written; samt init --write sets this folder up when you 
 GUIDE_CHOICE = "Your choice?"
 WELCOME_LETTERS = ("y", "n")
 """The welcome's rows, each answered at one press (the plan, item 1)."""
-SPELLED = {1: "one", 2: "two", 3: "three"}
+SPELLED = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
 
 WELCOME_KEYS = "↑↓ enter choose"
 KEY_KEYS = "enter store it  o enter another provider  esc back"
@@ -4151,6 +4151,7 @@ GOAL_KEYS = "enter draft it  empty enter: I write it myself  esc back"
 CHOOSE_KEYS = "↑↓ enter choose  esc back"
 RUNNER_KEYS = "↑↓ move  enter take it  esc back"
 READY_KEYS = "↑↓ enter choose  esc back"
+DRIFT_KEYS = "↑↓ enter choose  esc back"
 DRAFT_KEYS = "enter answer  pgup pgdn read back"
 REVIEW_KEYS = "↑↓ enter choose  pgup pgdn read back"
 CHANGE_KEYS = "enter redraft it  esc back"
@@ -4292,6 +4293,7 @@ def guide_steps(facts: GuideFacts) -> tuple[str, ...]:
     if not facts.set_up:
         if facts.priced and facts.keyed:
             steps.append("budget")
+        steps.append("drift")
         steps.append("ready")
     return tuple(steps)
 
@@ -4418,6 +4420,9 @@ class Guided:
     budget: float | None = None
     """The daily budget a yes at S1 chose: one Enter at *Ready* then records
     Automatic with it as its limit. None: no budget, Balanced as before."""
+    lanes: bool = True
+    """The answer at the drift screen, Enter's yes until it is answered:
+    recorded with the setup as `Consent.lanes`."""
 
     def told(self, talk: "Talk") -> None:
         """What was said of the screen before, on the status row for a
@@ -4484,6 +4489,8 @@ def _guide(root: Path, talk: Talk, *, start: str, home: bool) -> None:
             went = _guide_goal(root, talk, guided, mark)
         elif step == "budget":
             went = _guide_budget(root, talk, mark, guided)
+        elif step == "drift":
+            went = _guide_drift(talk, mark, guided)
         else:
             went = _guide_ready(root, talk, mark, guided, home=home)
         if went == "back":
@@ -5179,6 +5186,30 @@ def _guide_amount(talk: Talk, mark: str, default: float) -> float | None:
         talk.say(f"{screen.INDENT}{AMOUNT_STATUS.lower()}")
 
 
+DRIFT_QUESTION = setup_module.LANES_QUESTION
+DRIFT_PLAIN = "samt counts the files your coding agent changes outside a task's own files, and tells you, never the agent."
+DRIFT_ROWS = ("Yes, watch for drift", "No")
+DRIFT_LETTERS = ("y", "n")
+DRIFT_STATUS = "Free: code counts the files, no model"
+"""The drift screen: `samt setup`'s one question, asked in the guide too,
+one key, the mark on `y` -- Enter is yes, as in setup."""
+
+
+def _guide_drift(talk: Talk, mark: str, guided: Guided) -> str:
+    """The drift screen, before *Ready*: `next` with `guided.lanes` set,
+    `back` on Escape. Nothing is recorded here; *Ready* records it with the
+    rest, and `n` there records nothing at all."""
+    guide_screen(talk, DRIFT_KEYS, mark, DRIFT_QUESTION, DRIFT_PLAIN, status=DRIFT_STATUS)
+    guided.told(talk)
+    try:
+        answer = DRIFT_LETTERS[talk.choose(GUIDE_CHOICE, DRIFT_ROWS, 0 if guided.lanes else 1, DRIFT_LETTERS)]
+    except EOFError as exc:
+        _back(exc)
+        return "back"
+    guided.lanes = answer == "y"
+    return "next"
+
+
 READY_QUESTION = "Set up this folder like this?"
 READY_ROWS = ("Yes, do all of it", "Choose line by line", "Not now")
 READY_LETTERS = ("y", "c", "n")
@@ -5193,7 +5224,7 @@ def _guide_ready(root: Path, talk: Talk, mark: str, guided: Guided, *, home: boo
     """Screen G4: `done` once Enter (or `c`, line by line) did it, `none`
     after `n`, which writes nothing, `back` on Escape."""
     facts, _ = _ready_facts(root)
-    facts = replace(facts, budget=guided.budget)
+    facts = replace(facts, budget=guided.budget, lanes=guided.lanes)
     status = READY_STATUS if guided.budget is None else ready_budget_status(guided.budget)
     guide_screen(talk, READY_KEYS, mark, READY_QUESTION, status=status)
     guided.told(talk)
@@ -5219,7 +5250,7 @@ def ready_budget_status(usd: float) -> str:
     return f"Spends up to ${usd:.2f} a day on its own; past it, asks"
 
 
-def _guide_consent(root: Path, budget: float | None = None) -> Consent:
+def _guide_consent(root: Path, budget: float | None = None, lanes: bool | None = None) -> Consent:
     """What one Enter records: balanced, the tests on, the hooks on, and --
     where a model resolves -- where automatic work goes, with the key in use
     bound to it, as setup records them at a terminal. With a `budget` (a yes
@@ -5244,8 +5275,10 @@ def _guide_consent(root: Path, budget: float | None = None) -> Consent:
                 except keystore.KeystoreError:
                     bound = None
     if budget is not None and destination_ is not None:
-        return Consent(mode="automatic", daily_limit_usd=budget, run_tests=True, hooks=True, destination=destination_, key_digest=bound)
-    return Consent(mode=setup_module.GUIDE_MODE, run_tests=True, hooks=True, destination=destination_, key_digest=bound)
+        return Consent(
+            mode="automatic", daily_limit_usd=budget, run_tests=True, hooks=True, destination=destination_, key_digest=bound, lanes=lanes
+        )
+    return Consent(mode=setup_module.GUIDE_MODE, run_tests=True, hooks=True, destination=destination_, key_digest=bound, lanes=lanes)
 
 
 class Doing:
@@ -5344,7 +5377,7 @@ def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by
         doing.skip("note")
         for row in rows:
             doing.tick(row.label, row.text)
-    consent = _guide_consent(root, facts.budget)
+    consent = _guide_consent(root, facts.budget, facts.lanes)
     recorded = False
     try:
         if line_by_line:
@@ -5361,6 +5394,10 @@ def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by
         recorded = True
         doing.tick("hooks", "installed" if applied.written else "none installed")
         doing.tick("tests", "on" if consent.run_tests else "off")
+        if consent.lanes:
+            doing.tick("drift", "watched")
+        else:
+            doing.skip("drift")
         if facts.budget is not None:
             if consent.mode == "automatic" and consent.daily_limit_usd is not None:
                 doing.tick("budget", f"up to ${consent.daily_limit_usd:.2f} a day")
@@ -5369,6 +5406,7 @@ def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by
     except SetupError as exc:
         doing.tick("hooks", str(exc), ok=False)
         doing.skip("tests")
+        doing.skip("drift")
         doing.skip("budget")
     if wanted(f"Write {PROJECT_STATE}?"):
         try:
@@ -6288,7 +6326,7 @@ def history_command(
     # The lanes and the owner's choices on them: a section of their own.
     stored_lanes, lane_notes = lane_module.read(root)
     for line in lane_notes:
-        emit(f"samt: warning: {line}", file=sys.stderr)
+        emit(screen.warning(line), file=sys.stderr)
     lanes = [each for _, each in stored_lanes]
     # The agents' stored results: a section of their own, never an entry.
     results, result_notes = findings.read(root)

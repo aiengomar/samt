@@ -115,6 +115,9 @@ LANES_QUESTION = "Watch for drift?"
 """The one question that turns lanes on (decided 2026-12-21): one key, Enter
 is yes. The everyday word here; every line after it says off the lane."""
 
+DRIFT_LINE = "count the files changed off a task's own files"
+"""The ready screen's `drift` line, where the guide's drift screen was
+answered yes."""
 LANES_WORDS = (
     "When you approve a samt next instruction, samt counts the files your coding agent changes "
     "outside that task's files and tells you, never the agent, once they pass a limit. Free: no model."
@@ -1697,6 +1700,10 @@ class ReadyFacts:
     """The daily budget a yes at the guide's budget screen chose (S1 of
     the plan): its line, and Automatic recorded with it."""
 
+    lanes: bool | None = None
+    """The answer to the guide's `Watch for drift?` screen: its line when
+    yes, and `Consent.lanes` recorded with the setup either way."""
+
 
 
 
@@ -1726,6 +1733,8 @@ def ready_lines(facts: ReadyFacts) -> tuple[tuple[str, str], ...]:
         lines.append(("tests", "RUNS YOUR TESTS once your goal names a test command"))
     if facts.budget is not None:
         lines.append(("budget", f"up to ${facts.budget:.2f} a day without asking; past it, samt asks"))
+    if facts.lanes:
+        lines.append(("drift", DRIFT_LINE))
     lines.append(("state", "write PROJECT_STATE.md"))
     lines.append(("snapshot", "note the files as they are, to see what changes later"))
     return tuple(lines)

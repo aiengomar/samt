@@ -13,7 +13,12 @@ limit, and offers three choices. Built 2026-12-21. Its rules:
   setup`, one key, Enter is yes: `Watch for drift? Enter is yes [Y/n]`
   (`setup.LANES_QUESTION`; the everyday word here, *off the lane* in every
   line after it, since `drift` is also a kind of `samt next` and of the
-  agents' scope specialist, and there it is a model's opinion). `--lanes`
+  agents' scope specialist, and there it is a model's opinion). The guide
+  on a folder not set up (the window's, `samt init --write`'s and `samt
+  setup`'s from the key screen) asks the same question as a screen of its
+  own just before *Ready* (`cli._guide_drift`): rows `y` and `n`, one
+  press in the window, the mark on `y`; the answer is recorded only with
+  the setup, so `n` at *Ready* records nothing. `--lanes`
   and `--no-lanes` off a terminal; the answer is `trust.Consent.lanes`,
   None for an entry never asked, which is off, and left out of the
   fingerprint while None, as the timeout is. A project that never answered

@@ -3738,6 +3738,7 @@ cannot be contradicted by a failing command.
 - 2026-12-07 -- a link to the six-page overview PDF, attached to the v0.1.0 release (offline, no model called, the PDF not added to the repository), on `main`: `README.md` -- one line after the first picture.
 - 2026-12-21 -- the GitHub owner's new name, `aiengomar`, in every address (offline, no model called, no tag made), on `main` as asked: `README.md` -- every github.com and raw.githubusercontent.com address, the logo's and the picture's included; `pyproject.toml` -- the five `[project.urls]`; `tests/test_pyproject.py` -- `REPOSITORY`; `tests/test_readme.py` -- `BLOB` and `RAW`. `LICENSE` unchanged.
 - 2026-12-21 -- watching for drift: a task's lane and the files changed off it, counted by code (offline, no model called, no tag made), on the `compass-lane` branch: `src/samt/lane.py` -- new: the lane store (sealed, outside the repo), the three measures (tests lost or deleted anywhere, guards' files and other files changed outside the lane), the angle and its two alert triggers, the alert and screen words, the send-back template, the history section; `src/samt/models.py` -- `OffLane`, `LaneDecision`, `LaneView`, `Report.lane`, `schema_version` 11; `src/samt/trust.py` -- `Consent.lanes` and `lane_limit` (out of the fingerprint while unset), `LANE_LIMIT`; `src/samt/setup.py` -- the one-key question `Watch for drift?`, `--lanes`, `--lane-limit`, turning it off or raising the limit a raise off a terminal, the `drift` summary row; `src/samt/instructions.py` -- the `lane` kind (template, attribution, bound line, its delivery words, its change check on the files off the lane alone); `src/samt/cli.py` -- `samt lane`, the lane opened on a `samt next` approval, `Report.lane` and the alert on `samt check`, the `lanes` section of `samt history`, the setup flags; `docs/boundaries/lane.md` -- new; `docs/boundaries/next.md`, `history.md`, `hooks.md`, `consent.md`, `CONTRIBUTING.md` -- the lane's lines; `tests/test_lane.py`, `tests/test_cli_lane.py` -- new; `tests/test_setup.py` -- the drift question's tests and one more answer in each scripted setup; `tests/test_trust.py`, `tests/test_report.py`, `tests/golden/test_next_recorded.py` -- the new fields, schema 11 and the `lane` kind; `tests/golden/expected/*.json` -- `schema_version` 11 and `"lane": null`.
+- 2026-12-21 -- the first-run guide asks `Watch for drift?` too (offline, no model called, no tag made), on the `compass-lane` branch: `src/samt/cli.py` -- the guide's `drift` step before *Ready* (`_guide_drift`, `DRIFT_QUESTION`, rows `y` and `n`, Enter is yes), its answer recorded with the setup (`_guide_consent`) and ticked as it is done; `src/samt/setup.py` -- `ReadyFacts.lanes` and the ready screen's `drift` line; `docs/boundaries/lane.md` -- the guide's screen; `tests/test_guide.py` -- the drift screen's tests and one more answer and step in each walk; `tests/test_keyboard.py` -- the screen after the review; `tests/test_screens.py` -- the drift answer in each captured setup; `src/samt/cli.py` -- a lane store's notice through `screen.warning`; `tests/test_baseline.py`, `tests/test_cli.py`, `tests/test_cli_deep.py`, `tests/test_env.py` -- schema 11 and `lane.py` among the baseline's importers.
 
 ## Structure notes
 src-layout: package at `src/samt/`, built by `uv_build`, entry point
@@ -3896,7 +3897,7 @@ Never change without explicit approval.
 Written by `samt sync --write`; edits inside this block are overwritten.
 Observations, not claims: nothing here says an acceptance criterion is met.
 
-- 769 files in 193 directories; 3199 test functions by name (`test_*`, Go `Test*`, `test*` in Java, C#, PHP, Kotlin, Swift)
+- 769 files in 193 directories; 3207 test functions by name (`test_*`, Go `Test*`, `test*` in Java, C#, PHP, Kotlin, Swift)
 - languages by extension: 273 .json, 271 .py, 145 .md, 40 .txt, 10 (no extension), 6 .reflog, 3 .cs, 3 .php, 2 .java, 2 .rb, 2 .swift, 2 .ts, 2 .yml, 1 .example, 1 .kt, 1 .lock, 1 .png, 1 .prompt, 1 .svg, 1 .toml, 1 .tsx
 - `./` — 13 files here
 - `.github/` — 5 files; 2 subdirectories: scripts, workflows (6 top-level symbols)
@@ -3905,9 +3906,9 @@ Observations, not claims: nothing here says an acceptance criterion is met.
 - `docs/` — 26 files; 2 subdirectories: boundaries, images; 2 files here: guide.md, launch-notes.md
 - `docs/boundaries/` — 22 files
 - `docs/images/` — 2 files: caught.svg, logo.png
-- `src/` — 336 files, 25 test functions; 1 subdirectory: samt (1961 top-level symbols)
-- `src/samt/` — 336 files, 25 test functions; 2 subdirectories: agent_baselines, goldens; 44 files here (1961 top-level symbols)
-- `tests/` — 389 files, 3174 test functions; 2 subdirectories: fixtures, golden; 68 files here (3955 top-level symbols)
+- `src/` — 336 files, 25 test functions; 1 subdirectory: samt (1962 top-level symbols)
+- `src/samt/` — 336 files, 25 test functions; 2 subdirectories: agent_baselines, goldens; 44 files here (1962 top-level symbols)
+- `tests/` — 389 files, 3182 test functions; 2 subdirectories: fixtures, golden; 68 files here (3963 top-level symbols)
 - `tests/fixtures/` — 234 files; 11 subdirectories: agents, deep, draft, gemini, golden, hooks, next, observe, pick, plain, probe; 2 files here: proposer_response.json, self_run_20261001.json
 - `tests/golden/` — 87 files, 117 test functions; 1 subdirectory: expected; 8 files here: __init__.py, test_agent_goldens.py, test_agents_measured.py, test_golden.py, test_investigated.py, test_next_recorded.py, test_observed.py, test_pick_recorded.py (200 top-level symbols)
 - 2 files listed but not outlined, so test functions there are not counted
