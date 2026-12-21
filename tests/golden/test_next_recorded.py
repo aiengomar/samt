@@ -238,8 +238,10 @@ def test_every_kind_the_goldens_carry_is_recorded_for_every_destination():
 def test_the_set_covers_every_kind_but_behind_and_no_golden_carries_a_behind_fact():
     """The seventh kind, `behind`, cannot be recorded from a golden, and the
     reason is the report's own rule: the current phase is the first
-    incomplete one, so no earlier phase has a criterion not met."""
-    assert {source.kind for source in SET} == set(instructions.KINDS) - {"behind"}
+    incomplete one, so no earlier phase has a criterion not met. The eighth,
+    `lane`, has no recording because no model writes it: `samt lane` sends
+    the agent back with the template alone."""
+    assert {source.kind for source in SET} == set(instructions.KINDS) - {"behind", "lane"}
     for name in sorted(path.stem for path in EXPECTED.glob("*.json")):
         root = GOLDENS / name
         report = Report.model_validate_json((EXPECTED / f"{name}.json").read_text(encoding="utf-8"))

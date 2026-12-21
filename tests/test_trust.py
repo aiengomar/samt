@@ -531,7 +531,7 @@ def test_an_entry_written_before_the_price_field_still_matches_its_fingerprint(t
         {
             "project": key(tmp_path),
             "entry": {
-                **AUTOMATIC.model_dump(exclude={"price", "destination", "key_digest", "timeout"}),
+                **AUTOMATIC.model_dump(exclude={"price", "destination", "key_digest", "timeout", "lanes", "lane_limit"}),
                 "set_at": "2026-09-25T12:00:00Z",
             },
         },

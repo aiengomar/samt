@@ -83,7 +83,7 @@ def test_the_json_report_is_the_same_contract(monkeypatch, planted: Path):
     result = runner.invoke(app, [str(planted), "--deep", "--json"])
     assert result.exit_code == EXIT_CONTRADICTED, result.stderr
     report = Report.model_validate(json.loads(result.stdout))
-    assert report.schema_version == 10 and report.contradicted == 1
+    assert report.schema_version == 11 and report.contradicted == 1
     assert "deep" not in result.stdout and "quoted" not in result.stdout
 
 

@@ -238,7 +238,10 @@ baseline on their first run. Thirteen rules:
   nothing; and once (`instructions.ROUNDS`, equal to `findings.ROUNDS`,
   pinned: the planned rule's "once per finished task, never per edit").
   The words are `instructions.delivery_words`: `An instruction the user
-  approved at a terminal (samt next, <when>):` then the approved text,
+  approved at a terminal (samt next, <when>):` (`samt lane` for the `lane`
+  kind, whose change check re-stamps the files off the lane alone, since
+  the task's own files change while the agent works; docs/boundaries/lane.md)
+  then the approved text,
   whose last two lines are code's -- the attribution to the fact, with the
   pair's standing where it did not clear, and the bound (`-- change only
   ...; touch nothing else`) -- every line through `findings.sanitized`,

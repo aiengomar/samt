@@ -316,7 +316,7 @@ def test_json_output_is_the_report_document(replayed, planted: Path):
     result = runner.invoke(app, [str(planted), "--json"])
     assert result.exit_code == 1
     data = json.loads(result.stdout)
-    assert data["schema_version"] == 10
+    assert data["schema_version"] == 11
     assert data["contradicted"] == 1
     assert data["contradictions"][0]["contradicted_item"] == load(planted).state.done[1]
     Report.model_validate(data)

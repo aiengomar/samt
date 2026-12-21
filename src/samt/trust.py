@@ -82,6 +82,15 @@ MODES: tuple[Mode, ...] = ("manual", "balanced", "automatic")
 NO_LIMIT = "Automatic mode needs a daily spend limit in USD; none was given"
 
 
+LANE_LIMIT = 3
+"""Files off a task's lane before the owner is alerted, where the project
+set no limit of its own (decided 2026-12-21). Here, beside the answer that
+can change it, so `samt setup` reads it without importing the lane."""
+
+LANE_LIMIT_MIN = 1
+LANE_LIMIT_MAX = 999
+
+
 class TrustError(Exception):
     """The trust file cannot be written, or would clobber one that cannot be read."""
 
@@ -208,6 +217,17 @@ class Consent(BaseModel):
     not, and a cloned repository cannot lengthen its own leash: the file is
     outside the repo. Left out of the fingerprint while None, like the
     price, so no entry written before the field reads as Manual on upgrade."""
+
+    lanes: bool | None = None
+    """Whether samt watches for drift on this project: a `samt next`
+    instruction the user approves opens a lane (its goal line and files),
+    and the files changed off it are counted (`lane.py`). None for an entry
+    never asked, which is off; `samt setup` asks it, one key. Left out of
+    the fingerprint while None, like the timeout."""
+
+    lane_limit: int | None = Field(default=None, ge=LANE_LIMIT_MIN, le=LANE_LIMIT_MAX)
+    """How many files off a lane before the owner is alerted; None is the
+    default (`LANE_LIMIT`). Left out of the fingerprint while None."""
 
     set_at: str | None = None
     """UTC instant of the `samt setup` that wrote this; None for a folder never set up."""
@@ -366,13 +386,14 @@ def fingerprint(project: str, consent: Consent) -> str:
     another project is not that project's.
 
     A field added after fingerprints existed (`price` and `destination`,
-    2026-10-08; `key_digest`, 2026-10-11; `timeout`, 2026-10-13) is left out
+    2026-10-08; `key_digest`, 2026-10-11; `timeout`, 2026-10-13; `lanes` and
+    `lane_limit`, 2026-12-21) is left out
     while it is None: otherwise every entry written before the field would
     stop matching on upgrade, and every project would read as Manual until
     its user ran `samt setup` again. One that is set is in, so a digest
     removed by hand -- or a timeout written in -- is a mismatch."""
     entry = consent.model_dump()
-    for added in ("price", "destination", "key_digest", "timeout"):
+    for added in ("price", "destination", "key_digest", "timeout", "lanes", "lane_limit"):
         if entry.get(added) is None:
             entry.pop(added, None)
     payload = json.dumps({"project": project, "entry": entry}, sort_keys=True, separators=(",", ":"))

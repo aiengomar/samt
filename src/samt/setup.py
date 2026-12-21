@@ -88,6 +88,9 @@ from urllib.parse import urlsplit
 from samt import hooks, screen, sync, trust
 from samt.models import COMMAND_TIMEOUT
 from samt.providers import DEFAULT, PROVIDERS, STORED, Provider
+from samt.trust import LANE_LIMIT as DEFAULT_LANE_LIMIT
+from samt.trust import LANE_LIMIT_MAX as MAX_LANE_LIMIT
+from samt.trust import LANE_LIMIT_MIN as MIN_LANE_LIMIT
 from samt.trust import MODES, NO_LIMIT, Consent, Destination, Mode, Price
 
 if TYPE_CHECKING:
@@ -100,10 +103,22 @@ FLAGS = {
     "limit": "--limit USD",
     "timeout": "--timeout SECONDS",
     "price": "--price-in USD --price-out USD (per million tokens)",
+    "lanes": "--lanes or --no-lanes",
+    "lane_limit": "--lane-limit FILES",
 }
 """How each answer is typed when there is no terminal to ask in."""
 
 TIMEOUT_BELOW_ONE = "a timeout is a number of seconds, 1 or above"
+LANE_LIMIT_RANGE = "a lane's limit is a number of files, 1 to 999"
+
+LANES_QUESTION = "Watch for drift?"
+"""The one question that turns lanes on (decided 2026-12-21): one key, Enter
+is yes. The everyday word here; every line after it says off the lane."""
+
+LANES_WORDS = (
+    "When you approve a samt next instruction, samt counts the files your coding agent changes "
+    "outside that task's files and tells you, never the agent, once they pass a limit. Free: no model."
+)
 
 
 def timeout_for(consent: Consent, typed: float | None) -> float:
@@ -330,6 +345,8 @@ def raises(
     limit: float | None,
     price: Price | None = None,
     timeout: float | None = None,
+    lanes: bool | None = None,
+    lane_limit: int | None = None,
 ) -> list[str]:
     """Every way the answers would raise consent over `current`, named:
     a higher mode, a limit above the recorded one (or one where there was
@@ -341,7 +358,10 @@ def raises(
     `limit`, `price` and `timeout` are the flags as given -- None means not
     given, never a lowering. Off a terminal any entry here is a refusal: a
     coding agent's shell has no terminal and must not be able to grant
-    itself a budget, or price its row free. Equal answers are not a raise."""
+    itself a budget, or price its row free. Equal answers are not a raise.
+    Lanes turn the other way: the watch is on the agent, so turning it off
+    (`lanes` on -> off) or a limit above the recorded one (the default where
+    none is) is the raise -- an agent must not stop its own count."""
     raised: list[str] = []
     if MODES.index(mode) > MODES.index(current.mode):
         raised.append(f"mode {current.mode} -> {mode}")
@@ -358,6 +378,12 @@ def raises(
     if price is not None and price != current.price:
         was = "none" if current.price is None else price_words(current.price)
         raised.append(f"price {was} -> {price_words(price)}")
+    if lanes is False and current.lanes:
+        raised.append("watching for drift on -> off")
+    if lane_limit is not None:
+        recorded = current.lane_limit if current.lane_limit is not None else DEFAULT_LANE_LIMIT
+        if lane_limit > recorded:
+            raised.append(f"lane limit {recorded} -> {lane_limit}")
     return raised
 
 
@@ -410,13 +436,16 @@ class Answers:
     price_in: float | None = None
     price_out: float | None = None
     timeout: float | None = None
+    lanes: bool | None = None
+    lane_limit: int | None = None
 
     @property
     def any(self) -> bool:
         return any(
             value is not None
             for value in (
-                self.mode, self.run_tests, self.hooks, self.limit, self.price_in, self.price_out, self.timeout
+                self.mode, self.run_tests, self.hooks, self.limit, self.price_in, self.price_out, self.timeout,
+                self.lanes, self.lane_limit,
             )
         )
 
@@ -557,6 +586,20 @@ def resolve(
     else:
         installed_hooks = current.hooks
 
+    # Watching for drift: one question, one key, Enter is yes (decided
+    # 2026-12-21), asked at the end of the automatic checks. Never asked
+    # where a flag was given -- every flag given still asks nothing.
+    if given.lane_limit is not None and not MIN_LANE_LIMIT <= given.lane_limit <= MAX_LANE_LIMIT:
+        raise SetupError(LANE_LIMIT_RANGE)
+    if given.lanes is not None:
+        lanes: bool | None = given.lanes
+    elif tty and not given.any:
+        say(wrap(LANES_WORDS))
+        lanes = _ask_yes_no(ask, say, LANES_QUESTION, current.lanes if current.lanes is not None else True)
+    else:
+        lanes = current.lanes
+    lane_limit = given.lane_limit if given.lane_limit is not None else current.lane_limit
+
     limit: float | None = None
     if mode == "automatic":
         if given.limit is not None:
@@ -606,6 +649,8 @@ def resolve(
             limit=given.limit,
             price=typed,
             timeout=given.timeout,
+            lanes=given.lanes,
+            lane_limit=given.lane_limit,
         )
         if raised:
             raise SetupError(f"{NEEDS_TERMINAL}: {', '.join(raised)}; run `samt setup` at a terminal")
@@ -644,6 +689,8 @@ def resolve(
             price=price,
             key_digest=bound,
             timeout=timeout,
+            lanes=lanes,
+            lane_limit=lane_limit,
         )
     except ValueError as exc:
         raise SetupError(NO_LIMIT if NO_LIMIT in str(exc) else str(exc)) from None
@@ -800,6 +847,8 @@ def render(
     else:
         row("run tests", "no")
     row("hooks", _hooks_words(consent, applied))
+    if consent.lanes is not None:
+        row("drift", _lanes_words(consent))
     if applied is not None and applied.state:
         row("state", STATE_WORDS)
     row("budget", budget_words(consent.daily_limit_usd))
@@ -818,6 +867,17 @@ def render(
 
 
 STATE_WORDS = f"{sync.PROJECT_STATE}: {sync.KEPT} written again, in step with the files setup wrote"
+
+
+def _lanes_words(consent: Consent) -> str:
+    """The `drift` row, shown once the question was answered."""
+    if not consent.lanes:
+        return "not watched"
+    limit = consent.lane_limit if consent.lane_limit is not None else DEFAULT_LANE_LIMIT
+    return (
+        f"watched -- you are told when {limit} file{'s' if limit != 1 else ''} change outside a task's files, "
+        "or at once when an existing test is lost"
+    )
 
 
 def _hooks_words(consent: Consent, applied: Applied | None) -> str:

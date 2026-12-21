@@ -1299,6 +1299,67 @@ class Observation(BaseModel):
     line: str = Field(min_length=1)
 
 
+class OffLane(BaseModel):
+    """One file changed off a lane since it opened: what moved, never whether
+    it was right to (`lane.measure`)."""
+
+    model_config = _STRICT
+
+    path: str = Field(min_length=1)
+    kind: Literal["added", "removed", "changed", "gone", "lost"]
+    """`added`, `removed`, `changed` (the baseline's words); for an existing
+    test, `gone` or `lost` (fewer test functions than when the lane opened)."""
+
+    then_tests: int | None = Field(default=None, ge=0)
+    now_tests: int | None = Field(default=None, ge=0)
+    criteria: list[tuple[int, int]] = []
+    """For a guard's file: the guards whose own words name it."""
+
+
+class LaneDecision(BaseModel):
+    """One thing the owner chose about a lane, with when."""
+
+    model_config = _STRICT
+
+    choice: Literal["widen", "ignore", "back"]
+    at: str = Field(min_length=1)
+    paths: list[str] = []
+    instruction: str | None = None
+    """The `samt next` instruction a `back` stored, by id."""
+
+
+class LaneView(BaseModel):
+    """The open lane as `--json` carries it: the task's goal line and files,
+    since when, and the files off it in three counts. The angle is their
+    sum, a count of files; `alert` says why the owner is alerted, if they
+    are -- `test` (an existing test gone or lost, at once) or `limit` (the
+    angle at or over the owner's limit). No field here is a verdict, a
+    confidence or a score."""
+
+    model_config = _STRICT
+
+    criterion: tuple[int, int]
+    goal_line: str
+    goal_version: str
+    reworded: bool = False
+    """The criterion's words differ from when the lane opened."""
+
+    files: list[str]
+    origin: Literal["next", "owner"]
+    instruction: str | None = None
+    since: str
+    limit: int = Field(ge=1)
+    angle: int = Field(ge=0)
+    alert: Literal["test", "limit"] | None = None
+    tests: list[OffLane] = []
+    guards: list[OffLane] = []
+    outside: list[OffLane] = []
+    grew: list[str] = []
+    """Existing test files that only gained test functions: listed, never counted."""
+
+    decisions: list[LaneDecision] = []
+
+
 class Report(BaseModel):
     """The answer to Samt's one question, as data.
 
@@ -1311,7 +1372,7 @@ class Report(BaseModel):
 
     model_config = _STRICT
 
-    schema_version: int = 10
+    schema_version: int = 11
     """2: `test_passes` evidence (`argv`, no `path`) and `checks[].inconclusive`.
     3: `criteria[].proposed`, `not_proposed`, `dropped` — coverage, so a
     report can say which criteria the model never looked at.
@@ -1328,7 +1389,9 @@ class Report(BaseModel):
     10: `not_outlined`, `not_outlined_kinds` — the criteria that quote a file
     in a source language Samt does not outline, and those kinds, for the
     header line that says only the file's existence and a quoted command
-    can be checked there."""
+    can be checked there.
+    11: `lane` -- the open lane and the files changed off it since it
+    opened; display, never a verdict."""
 
     current_phase: int | None
     """1-based number of the first phase that is not complete; None when every
@@ -1397,3 +1460,10 @@ class Report(BaseModel):
     report was built. A record: the header counts the outcomes."""
 
     phases: list[PhaseReport] = Field(min_length=1)
+
+    lane: LaneView | None = None
+    """The open lane and the files off it (`lane.py`), set by `cli` on the
+    built report after the verifier is done; None where no lane is open,
+    and always None from the pipeline itself, so the MCP tools carry none.
+    A count of the disk beside the verdicts, never one: nothing here is read
+    by the verifier, a tag, a count above or an exit code."""

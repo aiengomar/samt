@@ -153,6 +153,15 @@ resume`. What each mode does:
 | a check in the window without a keypress | never | never | once after the launch check, then after a check that followed a change, at most once per `watch.AUTO_INTERVAL`, when the ledger allows |
 | paused | — | nothing automatic; the footer and stderr say `samt resume` | same |
 
+Beside the mode, one answer that watches the agent rather than letting
+Samt act: **watching for drift** (`Consent.lanes`, `lane_limit`; 2026-12-21,
+docs/boundaries/lane.md). It runs nothing, calls no model and spends
+nothing, so it turns the other way at `setup.raises`: off a terminal a flag
+may turn it on or lower the limit, and turning it off or raising the limit
+is the raise a coding agent's shell must not grant itself. Both fields are
+left out of the fingerprint while None, so no entry written before them
+reads as Manual on upgrade.
+
 ## The nine protections
 
 Nine protections hold in every mode, Automatic included:

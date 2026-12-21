@@ -98,10 +98,12 @@ MAX_TOKENS = 512
 TOOL_NAME = "write_instruction"
 TOOL_DESCRIPTION = "Record the one instruction: its text, nothing else."
 
-Kind = Literal["contradicted", "guard-broken", "behind", "not-as-claimed", "cannot-fail", "drift", "next-step"]
-KINDS: tuple[str, ...] = ("contradicted", "guard-broken", "behind", "not-as-claimed", "cannot-fail", "drift", "next-step")
-"""The closed table of the plan, in the order instructions are shown:
-errors (proven, then raised), drift, next steps."""
+Kind = Literal["contradicted", "guard-broken", "behind", "not-as-claimed", "cannot-fail", "drift", "next-step", "lane"]
+KINDS: tuple[str, ...] = ("contradicted", "guard-broken", "behind", "not-as-claimed", "cannot-fail", "drift", "next-step", "lane")
+"""The closed table, in the order instructions are shown: errors (proven,
+then raised), drift, next steps -- and `lane`, the one kind `samt next`
+never proposes: `samt lane` builds it when the owner sends the agent back
+to its lane, from the template alone (`lane.back`)."""
 
 PROVEN: tuple[str, ...] = ("contradicted", "guard-broken", "behind")
 RAISED: tuple[str, ...] = ("not-as-claimed", "cannot-fail")
@@ -175,6 +177,21 @@ class Fact(BaseModel):
     untouched: bool = False
     """The record has the criterion as an `untouched` candidate."""
 
+    lane_files: tuple[str, ...] = ()
+    """A `lane` instruction's lane: the files the task may change."""
+
+    lane_since: str | None = None
+    """When the lane opened."""
+
+    off: tuple[str, ...] = ()
+    """A `lane` instruction's files changed off the lane, to put back."""
+
+    losses: tuple[str, ...] = ()
+    """`tests/test_db.py has 2 fewer test functions than it had`: code's words."""
+
+    angle: int | None = Field(default=None, ge=0)
+    """How many files were off the lane when the owner chose to send it back."""
+
     @property
     def key(self) -> str | None:
         return None if self.phase is None else f"{self.phase}.{self.criterion}"
@@ -196,7 +213,7 @@ class Fact(BaseModel):
         """What makes two facts the same fact: the kind, where it is, and the
         quoted line or detail -- so a deleted candidate is recognised while
         its fact stands and returns when the fact changes. Never the instant."""
-        parts = [self.kind, self.where, self.path or "", self.line or "", self.done_line or "", *self.details, self.concern or ""]
+        parts = [self.kind, self.where, self.path or "", self.line or "", self.done_line or "", *self.details, self.concern or "", *self.off]
         return "\0".join(parts)
 
 
@@ -477,6 +494,7 @@ def _kind_words(kind: str) -> str:
         "cannot-fail": "raised error (cannot-fail)",
         "drift": "drift",
         "next-step": "next step",
+        "lane": "back to the lane",
     }[kind]
 
 
@@ -497,6 +515,7 @@ SCREEN_KINDS: dict[str, str] = {
     "cannot-fail": "a test that cannot fail (an agent's finding)",
     "drift": "drift from the goal (an agent's finding)",
     "next-step": "next step",
+    "lane": "back to the task's lane (files changed off it)",
 }
 """The kinds in the user's words, on `samt next`'s screen and nowhere a
 model reads (the plan, the `samt next` table; decided
@@ -520,6 +539,8 @@ def source_words(fact: Fact) -> str:
         return "from the report"
     if fact.kind in RAISED or fact.kind == "drift":
         return "from samt agents"
+    if fact.kind == "lane":
+        return "from samt lane"
     return ""
 
 
@@ -880,11 +901,28 @@ def template(candidate: Candidate) -> str:
             f"{findings.sanitized(fact.concern or '', findings.CONCERN_CHARS)}. The line it cites: {_gutter(fact.line)}. "
             f"Check whether that holds; if it does, remove the change or move it inside what the goal asks for."
         )
+    if fact.kind == "lane":
+        return lane_text(fact)
     untouched = f"; no work was recorded on it since the baseline of {fact.baseline_at}" if fact.untouched and fact.baseline_at else ""
     title = f", {fact.phase_title}" if fact.phase_title else ""
     return (
         f"Criterion {key} says: {fact.text}. It is in the current phase (phase {fact.current_phase}{title}), "
         f"and the report of {at} has it as not met{untouched}. Make it true in {files}."
+    )
+
+
+def lane_text(fact: Fact) -> str:
+    """The `lane` kind's template: the task's lane, the files changed off it
+    since it opened, and what to do -- put each back, or say why the
+    criterion needed it -- with the tests that lost test functions named.
+    No verdict word; every bound named, so it passes `check`."""
+    key = fact.key
+    since = when(fact.lane_since or fact.at)
+    losses = f" {'; '.join(fact.losses)}: restore them." if fact.losses else ""
+    return (
+        f"Return to {key}: {fact.text}. This task may change {files_words(fact.lane_files)}. "
+        f"Since {since} these files changed outside them: {files_words(fact.off)}. "
+        f"Put each back as it was when the task started, unless {key} needed it -- then say which and why.{losses}"
     )
 
 
@@ -904,22 +942,31 @@ def attribution(fact: Fact) -> str:
         if fact.warning:
             line += f"; {fact.warning}"
         return line
+    if fact.kind == "lane":
+        count = f"{fact.angle} file{'s' if fact.angle != 1 else ''}" if fact.angle is not None else "files"
+        return (
+            f"-- rests on: samt counted {count} changed off the lane of {fact.key} since {when(fact.lane_since or fact.at)} "
+            f"(samt lane, {at}); a count of changed files, not a check"
+        )
     return f"-- rests on: the report of {at} has {fact.key} as not met"
 
 
-def bound_line(kind: str, bounds: Sequence[str]) -> str:
+def bound_line(kind: str, bounds: Sequence[str], back: Sequence[str] = ()) -> str:
     """`-- change only src/auth.py and tests/test_auth.py; touch nothing
     else`: decision 4's sentence, code's on every instruction. A CONTRADICTED
     instruction may also correct the Done line it rests on."""
     files = files_words(bounds)
     if kind == "contradicted":
         return f"-- change only {files} and that Done line in PROJECT_STATE.md; touch nothing else"
+    if kind == "lane" and back:
+        own = [bound for bound in bounds if bound not in back]
+        return f"-- change only {files_words(own)}, and to put them back {files_words(back)}; touch nothing else"
     return f"-- change only {files}; touch nothing else"
 
 
 def whole(body: str, candidate: Candidate) -> str:
     """The instruction as stored and delivered: the body, then the two lines."""
-    return f"{body}\n{attribution(candidate.fact)}\n{bound_line(candidate.fact.kind, candidate.bounds)}"
+    return f"{body}\n{attribution(candidate.fact)}\n{bound_line(candidate.fact.kind, candidate.bounds, candidate.fact.off)}"
 
 
 # --- what the writer is shown -----------------------------------------------------------
@@ -1259,8 +1306,11 @@ def drifted(instruction: Instruction, listing: Sequence[str], digest_of: Callabl
     2026-10-19): a bound file changed, added or gone since approval -- the
     bounds re-stamped by the same rule and compared -- or the criterion
     reworded or dropped (its goal version). None when every fact stands."""
-    now = stamps(instruction.bounds, listing, digest_of, casefold=casefold)
-    for bound in instruction.bounds:
+    # A lane instruction is stamped on the files off the lane alone: the
+    # task's own files change while the agent works, and that is the task.
+    watched = tuple(instruction.stamps) if instruction.kind == "lane" else instruction.bounds
+    now = stamps(watched, listing, digest_of, casefold=casefold)
+    for bound in watched:
         if now.get(bound) != instruction.stamps.get(bound):
             return f"{bound} changed between approval ({when(instruction.at)}) and the stop ({when(at)[11:]})"
     if instruction.phase is not None and instruction.criterion is not None:
@@ -1278,7 +1328,8 @@ def delivery_words(instruction: Instruction) -> str:
     """What the coding agent reads: who approved it and when, then the
     approved text, every line through `findings.sanitized`, never inside a
     code fence. The two appended lines are already in the text."""
-    lines = [f"An instruction the user approved at a terminal (samt next, {when(instruction.at)}):"]
+    command = "samt lane" if instruction.kind == "lane" else "samt next"
+    lines = [f"An instruction the user approved at a terminal ({command}, {when(instruction.at)}):"]
     lines.extend(findings.sanitized(line, INSTRUCTION_CHARS) for line in instruction.text.splitlines())
     return "\n".join(lines)
 

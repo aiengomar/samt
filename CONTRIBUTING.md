@@ -54,6 +54,7 @@ Read it before you change the modules it names.
 | `docs/boundaries/hooks.md` | `hooks.py`, anything that writes `.claude/settings.local.json` |
 | `docs/boundaries/init.md` | `init.py`, `notes.py` |
 | `docs/boundaries/investigation.md` | `deep.py`, `reads.py`, `verifier.lapse` |
+| `docs/boundaries/lane.md` | `lane.py`, `samt lane`, `Report.lane`, watching for drift in `samt setup` |
 | `docs/boundaries/mcp.md` | `server.py` |
 | `docs/boundaries/measure.md` | `measure.py`, `samt measure`, `proposer.resolution`, `src/samt/goldens/` |
 | `docs/boundaries/next.md` | `instructions.py`, `samt next`, `ledger.Kind` |

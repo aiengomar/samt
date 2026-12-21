@@ -1,5 +1,5 @@
 {
-  "schema_version": 10,
+  "schema_version": 11,
   "current_phase": null,
   "next_criterion": null,
   "state_says_current_phase": "Phase 2 -- done",
@@ -150,5 +150,6 @@
         }
       ]
     }
-  ]
+  ],
+  "lane": null
 }

@@ -150,6 +150,8 @@ from samt import baseline
 from samt import programs
 from samt import findings
 from samt import instructions as instructions_module
+from samt import lane as lane_module
+from samt import trust as trust_module
 from samt import report as report_module
 from samt import proposer as proposer_module
 from samt.providers import Selection
@@ -214,6 +216,7 @@ from samt.models import (
     FileExistsEvidence,
     Finding,
     Inputs,
+    LaneView,
     Probed,
     Report,
     SealedTestEvidence,
@@ -646,6 +649,9 @@ def check_body(
         talk.say(traceback.format_exc(), file=sys.stderr, end="")
         raise typer.Exit(code=EXIT_NO_REPORT) from None
 
+    # The open lane beside the frozen report, before it is recorded: a count
+    # of the disk, never a verdict (`lane.py`); None where none is open.
+    completed = with_lane(root, completed, consent)
     report = completed.report
     kept = recorded(root, completed, source="cli", run_tests=run_tests)
     if checked is not None:
@@ -662,6 +668,11 @@ def check_body(
         kept="\n".join(result_section(report, kept, used, details=True, beneath=True)),
         file=sys.stderr,
     )
+    if checked is None and report.lane is not None:
+        # The owner's alert, on stderr after the result section: never on
+        # stdout beside the report, never an exit code.
+        for line in lane_alert(root, report.lane):
+            talk.say(line, file=sys.stderr)
     if checked is None:
         for line in observation_lines(completed):
             talk.say(line, file=sys.stderr)
@@ -5541,6 +5552,24 @@ def setup(
         float | None,
         typer.Option("--price-out", metavar="USD", help="Per million output tokens; with --price-in."),
     ] = None,
+    lanes: Annotated[
+        bool | None,
+        typer.Option(
+            "--lanes/--no-lanes",
+            help=(
+                "Watch for drift: when you approve a samt next instruction, count the files changed outside "
+                "that task's files and tell you past a limit. Free. Turning it off needs a terminal."
+            ),
+        ),
+    ] = None,
+    lane_limit: Annotated[
+        int | None,
+        typer.Option(
+            "--lane-limit",
+            metavar="FILES",
+            help="How many files off a task's lane before you are told (default 3; a lost test tells you at once). A higher one needs a terminal.",
+        ),
+    ] = None,
     show: Annotated[
         bool, typer.Option("--show", help="Print the answers as they stand and exit; asks nothing.")
     ] = False,
@@ -5576,7 +5605,7 @@ def setup(
     anything stored. 2: the model. 3: the mode. 4: whether to run the
     project's tests (and then how long each test command may take,
     --timeout, which every run here then uses). 5: whether to install the
-    free checks (the hooks). One more where it applies: the daily budget
+    free checks (the hooks), and whether to watch for drift (--lanes). One more where it applies: the daily budget
     (required for automatic), and on a provider that sends no price with
     its responses what that model costs, per million input and output
     tokens (--price-in, --price-out), so the limit has something to count;
@@ -5603,7 +5632,7 @@ def setup(
     if forget_key:
         _forget_keys(
             mode=mode, run_tests=run_tests, hooks=hooks_answer, limit=limit, timeout=timeout, price_in=price_in,
-            price_out=price_out, show=show, store=store,
+            price_out=price_out, show=show, store=store, lanes=lanes, lane_limit=lane_limit,
         )
     if not Path(root).is_dir():
         emit(f"samt: {root} is not a directory", file=sys.stderr)
@@ -5629,6 +5658,8 @@ def setup(
         price_in=price_in,
         price_out=price_out,
         timeout=timeout,
+        lanes=lanes,
+        lane_limit=lane_limit,
     )
     setup_body(root, given, store=store, talk=at_terminal())
 
@@ -6251,6 +6282,14 @@ def history_command(
     kept_next = instructions_module.kept_line(root)
     if kept_next is not None:
         emit(f"samt: {kept_next}", file=sys.stderr)
+    kept_lanes = lane_module.kept_line(root)
+    if kept_lanes is not None:
+        emit(f"samt: {kept_lanes}", file=sys.stderr)
+    # The lanes and the owner's choices on them: a section of their own.
+    stored_lanes, lane_notes = lane_module.read(root)
+    for line in lane_notes:
+        emit(f"samt: warning: {line}", file=sys.stderr)
+    lanes = [each for _, each in stored_lanes]
     # The agents' stored results: a section of their own, never an entry.
     results, result_notes = findings.read(root)
     for line in result_notes:
@@ -6271,11 +6310,13 @@ def history_command(
         )
         if not pair:
             document["agents"] = findings.history_json(results)
+            document["lanes"] = lane_module.history_json(lanes)
         emit(json.dumps(document, indent=2))
     else:
         lines = history.timeline(entries, *pair) if pair else history.trend(entries)
         if not pair:
             lines.extend(findings.history_lines(results))
+            lines.extend(lane_module.history_lines(lanes))
         emit("\n".join(lines))
     raise typer.Exit(code=EXIT_OK)
 
@@ -6325,7 +6366,8 @@ def history_runs(root: Path) -> Runs | None:
         for index, entry in enumerate(entries)
     )
     results, result_notes = findings.read(root)
-    tail = [*lines[TREND_HEAD + len(entries) :], *findings.history_lines(results)]
+    lanes = [each for _, each in lane_module.read(root)[0]]
+    tail = [*lines[TREND_HEAD + len(entries) :], *findings.history_lines(results), *lane_module.history_lines(lanes)]
     said = [screen.warning(line) for line in (*notes, *result_notes)]
     said += [line for line in (baseline.kept_line(root), instructions_module.kept_line(root)) if line is not None]
     if said:
@@ -9710,6 +9752,389 @@ def measure_agents(
     )
 
 
+# --- `samt lane`: one task's files, and the files changed off them --------------
+
+lane_app = typer.Typer(add_completion=False, pretty_exceptions_show_locals=False)
+
+LANE_OPENED = "from now, samt counts the files changed outside {files} (the lane of {key}); samt lane shows them"
+LANE_CLOSED_BY = "the lane of {key} is closed; samt history keeps it"
+LANE_NOT_OPENED = "no lane opened: {why}"
+LANE_NEEDS_TERMINAL = (
+    "samt lane {what} needs a person at a terminal: a coding agent that could move its own lane "
+    "would have none (samt lane and samt lane --json read from anywhere)"
+)
+LANE_NONE = "no lane is open here; one opens on its own when you approve a samt next instruction"
+LANE_OFF = "no lane is open here; samt setup turns on watching for drift, and then one opens on its own when you approve a samt next instruction"
+LANE_FOLDER_FIRST = "the folder comes first: samt lane . {criterion}"
+LANE_QUESTION = "Send the agent back, widen the lane, or ignore? Enter leaves it [b/w/i]: "
+LANE_WIDENED = "the lane now also covers {files}"
+LANE_IGNORED = "ignored: {files} leave the count until they change again"
+LANE_LEFT = "left as it is"
+LANE_LEFT_OUT = "{count} more off the lane are not in this instruction, to keep it short; samt lane lists them"
+LANE_LIMIT_SET = "the limit is now {limit} files off a lane; a lost test still tells you at once"
+LANE_LIMIT_UNCONFIRMED = (
+    "the limit is kept with setup's answers, and none is confirmed for this folder; "
+    "samt setup at a terminal records them"
+)
+LANE_JSON_READS = "--json only reads; it takes no P.C, --widen, --close or --limit"
+
+
+def lane_view(root: Path, inputs: Inputs, consent: Consent, *, snapshot: Snapshot | None = None) -> tuple[Path, lane_module.Lane, LaneView] | None:
+    """The open lane, its file and what is off it now: a walk and digests, no
+    model, no process. None where no lane is open."""
+    found = lane_module.current(root)
+    if found is None:
+        return None
+    path, lane_ = found
+    walked = snapshot if snapshot is not None else take(root)
+    view = lane_module.measure(
+        root,
+        lane_,
+        walked,
+        lane_module.digester(root, walked, lane_),
+        inputs,
+        limit=lane_module.limit_of(consent),
+        casefold=casefolds(root),
+    )
+    return path, lane_, view
+
+
+def lane_back_words(root: Path, view: LaneView) -> str | None:
+    """What became of the instruction last sent back, when the newest decision
+    is one: pending, or handed over and when. None otherwise: the choices."""
+    if not view.decisions or view.decisions[-1].choice != "back":
+        return None
+    wanted = view.decisions[-1].instruction
+    entries, _ = instructions_module.read(root)
+    found = [each for _, each in entries if each.id == wanted and each.kind == "lane"]
+    if not found:
+        return None
+    last = found[-1]
+    if last.state == "pending":
+        return lane_module.PENDING
+    if last.state == "delivered":
+        return lane_module.DELIVERED.format(at=screen.moment(last.changed_at or last.at))
+    return None
+
+
+def lane_alert(root: Path, view: LaneView) -> list[str]:
+    """The owner's alert for stderr, first line `samt: lane 2.1: ...`; empty
+    when nothing calls for one."""
+    lines = lane_module.alert_lines(view, back=lane_back_words(root, view))
+    return [f"samt: {lines[0]}", *lines[1:]] if lines else []
+
+
+def with_lane(root: Path, run: Run, consent: Consent) -> Run:
+    """`run` with the open lane on its report (`Report.lane`), after the
+    verifier is done: display beside the verdicts, never one. Fail-open: a
+    lane that cannot be read or measured leaves the run as it was."""
+    try:
+        found = lane_view(root, run.inputs, consent)
+    except Exception:  # a count beside a finished report must never lose it
+        return run
+    if found is None:
+        return run
+    return replace(run, report=run.report.model_copy(update={"lane": found[2]}))
+
+
+def open_lane(root: Path, consent: Consent, inputs: Inputs, instruction: instructions_module.Instruction, *, talk: Talk) -> None:
+    """A `samt next` instruction just approved opens its lane, on a project
+    that watches for drift: its criterion, its bounds, every listed file
+    stamped now. Said in one line; a lane that cannot be opened is a line
+    too, never a failed approval."""
+    if not consent.lanes or instruction.kind in ("drift", "lane") or instruction.phase is None or instruction.criterion is None:
+        return
+    try:
+        walked = take(root)
+        opened = lane_module.build(
+            root,
+            inputs,
+            walked,
+            lane_module.digester(root, walked),
+            phase=instruction.phase,
+            criterion=instruction.criterion,
+            files=instruction.bounds,
+            origin="next",
+            instruction=instruction.id,
+            at=instruction.at,
+        )
+        _, closed = lane_module.write(root, opened)
+    except (lane_module.LaneError, SnapshotError, OSError) as exc:
+        talk.body(LANE_NOT_OPENED.format(why=getattr(exc, "strerror", None) or exc))
+        return
+    if closed is not None:
+        talk.body(LANE_CLOSED_BY.format(key=closed.key))
+    talk.body(LANE_OPENED.format(files=instructions_module.files_words(opened.files), key=opened.key))
+
+
+@lane_app.command()
+def lane_command(
+    root: RootArgument = Path("."),
+    criterion: Annotated[
+        str | None,
+        typer.Argument(
+            metavar="P.C",
+            help="Open a lane by hand on this criterion, by number as the report prints it (for example 2.1). Optional: a lane opens on its own when you approve a samt next instruction.",
+        ),
+    ] = None,
+    paths: Annotated[
+        list[str] | None,
+        typer.Argument(metavar="[PATH]...", help="With P.C: the files and folders the task may change. Default: the ones the criterion names."),
+    ] = None,
+    widen: Annotated[
+        list[str] | None,
+        typer.Option("--widen", metavar="PATH", help="Add a file or folder to the open lane. Repeat for more."),
+    ] = None,
+    close_flag: Annotated[bool, typer.Option("--close", help="Close the open lane; samt history keeps it.")] = False,
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", metavar="FILES", help="How many files off a lane before you are told (default 3). A lost test tells you at once."),
+    ] = None,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Print the open lane and the files off it as JSON (null when none is open); asks nothing.")
+    ] = False,
+) -> None:
+    """The open lane: one task's goal line and the files it may change, and the files changed off it since it opened.
+
+    A lane opens on its own when you approve a samt next instruction on a
+    project that watches for drift (samt setup asks, one key). From then on
+    samt counts, by plain code and with no model, the files changed outside
+    the lane: an existing test deleted or losing test functions (anywhere),
+    a file a guard: line names, any other file. Past the limit -- or at once
+    for a lost test -- samt check says so on stderr, and samt lane asks one
+    key: b sends your coding agent back to the lane (an instruction you read
+    and approve first, handed over at its next stop), w widens the lane to
+    those files, i ignores them until they change again. Nothing is ever
+    sent to the agent on its own, and nothing samt reports depends on a lane.
+
+    Exit codes: 0 shown or recorded. 2 refused: a change off a terminal, a
+    criterion the goal does not have or that names no file, a limit out of
+    range.
+    """
+    _utf8(sys.stdout)
+    _utf8(sys.stderr)
+    root = Path(root)
+    if not root.is_dir():
+        said = LANE_FOLDER_FIRST.format(criterion=root) if _criterion_pair(str(root)) else f"{root} is not a directory"
+        emit(f"samt: {said}", file=sys.stderr)
+        raise typer.Exit(code=EXIT_NO_REPORT)
+    what = "--limit" if limit is not None else "--widen" if widen else "--close" if close_flag else "P.C" if criterion is not None else None
+    if json_output and what is not None:
+        emit(f"samt: {LANE_JSON_READS}", file=sys.stderr)
+        raise typer.Exit(code=EXIT_NO_REPORT)
+    tty = setup_module.interactive()
+    if what is not None and not tty:
+        emit(f"samt: {LANE_NEEDS_TERMINAL.format(what=what)}", file=sys.stderr)
+        raise typer.Exit(code=EXIT_NO_REPORT)
+    consent, note = load_trust(root)
+    if limit is not None:
+        if not lane_module.MIN_LIMIT <= limit <= lane_module.MAX_LIMIT:
+            emit(f"samt: {setup_module.LANE_LIMIT_RANGE}", file=sys.stderr)
+            raise typer.Exit(code=EXIT_NO_REPORT)
+        if not consent.set_up or note is not None:
+            emit(f"samt: {LANE_LIMIT_UNCONFIRMED}", file=sys.stderr)
+            raise typer.Exit(code=EXIT_NO_REPORT)
+        consent = consent.model_copy(update={"lane_limit": limit})
+        try:
+            trust_module.save(root, consent)
+        except trust_module.TrustError as exc:
+            emit(f"samt: {exc}", file=sys.stderr)
+            raise typer.Exit(code=EXIT_NO_REPORT) from None
+        emit(LANE_LIMIT_SET.format(limit=limit))
+    try:
+        inputs = load(root)
+    except LoaderError as exc:
+        emit(f"samt: {exc}", file=sys.stderr)
+        raise typer.Exit(code=EXIT_NO_REPORT) from None
+    try:
+        snapshot = take(root)
+    except SnapshotError as exc:
+        emit(f"samt: {exc}", file=sys.stderr)
+        raise typer.Exit(code=EXIT_NO_REPORT) from None
+    if criterion is not None:
+        pair = _criterion_pair(criterion)
+        if pair is None:
+            emit(f"samt: {CRITERION_WORDS.format(text=criterion)}", file=sys.stderr)
+            raise typer.Exit(code=EXIT_NO_REPORT)
+        text = lane_module.criterion_text(inputs, *pair) or ""
+        try:
+            opened = lane_module.build(
+                root,
+                inputs,
+                snapshot,
+                lane_module.digester(root, snapshot),
+                phase=pair[0],
+                criterion=pair[1],
+                files=paths or lane_module.files_of(text),
+                origin="owner",
+            )
+            _, closed = lane_module.write(root, opened)
+        except (lane_module.LaneError, OSError) as exc:
+            emit(f"samt: {getattr(exc, 'strerror', None) or exc}", file=sys.stderr)
+            raise typer.Exit(code=EXIT_NO_REPORT) from None
+        if closed is not None:
+            emit(LANE_CLOSED_BY.format(key=closed.key))
+        emit(LANE_OPENED.format(files=instructions_module.files_words(opened.files), key=opened.key))
+    found = lane_module.current(root)
+    if found is None:
+        if json_output:
+            emit("null")
+        else:
+            emit(LANE_NONE if consent.lanes else LANE_OFF)
+        raise typer.Exit(code=EXIT_OK)
+    path, lane_ = found
+    if close_flag:
+        lane_module.close(root, path, lane_, why="closed by samt lane --close")
+        emit(LANE_CLOSED_BY.format(key=lane_.key))
+        raise typer.Exit(code=EXIT_OK)
+    if widen:
+        lane_ = lane_module.widen(root, path, lane_, widen)
+        emit(LANE_WIDENED.format(files=instructions_module.files_words([normalized for normalized in (instructions_module.normalized(each) for each in widen) if normalized])))
+    digest_of = lane_module.digester(root, snapshot, lane_)
+    view = lane_module.measure(root, lane_, snapshot, digest_of, inputs, limit=lane_module.limit_of(consent), casefold=casefolds(root))
+    if json_output:
+        emit(json.dumps(view.model_dump(mode="json"), indent=2))
+        raise typer.Exit(code=EXIT_OK)
+    for line in lane_module.screen_lines(view):
+        emit(line)
+    back = lane_back_words(root, view)
+    if back is not None:
+        emit(f"  {back}")
+    if not tty or view.angle == 0 or what is not None:
+        raise typer.Exit(code=EXIT_OK)
+    talk = at_terminal()
+    lane_choose(root, path, lane_, view, inputs, snapshot, digest_of, talk=talk)
+    raise typer.Exit(code=EXIT_OK)
+
+
+def lane_choose(
+    root: Path,
+    path: Path,
+    lane_: lane_module.Lane,
+    view: LaneView,
+    inputs: Inputs,
+    snapshot: Snapshot,
+    digest_of: Callable[[str], str | None],
+    *,
+    talk: Talk,
+) -> None:
+    """The three choices, one key each: b, w, i; Enter leaves it. Nothing is
+    sent to the agent here: `b` shows the instruction, and only its approval
+    stores it for the stop hook."""
+    try:
+        answer = talk.ask(LANE_QUESTION).strip().lower()
+    except EOFError:
+        answer = ""
+    off = lane_module.off_paths(view)
+    if answer in ("w", "widen"):
+        lane_module.widen(root, path, lane_, off)
+        talk.body(LANE_WIDENED.format(files=instructions_module.files_words(off)))
+        return
+    if answer in ("i", "ignore"):
+        lane_module.ignore(root, path, lane_, lane_module.stamps_now(view, digest_of))
+        talk.body(LANE_IGNORED.format(files=instructions_module.files_words(off)))
+        return
+    if answer not in ("b", "back"):
+        talk.body(LANE_LEFT)
+        return
+    lane_send_back(root, path, lane_, view, inputs, snapshot, digest_of, talk=talk)
+
+
+def lane_send_back(
+    root: Path,
+    path: Path,
+    lane_: lane_module.Lane,
+    view: LaneView,
+    inputs: Inputs,
+    snapshot: Snapshot,
+    digest_of: Callable[[str], str | None],
+    *,
+    talk: Talk,
+) -> None:
+    """The instruction that sends the agent back to its lane: the template
+    alone, no model, code's checks on it, shown whole, then approve, edit or
+    delete -- `samt next`'s answers. Approved, it is stored pending in `samt
+    next`'s store, which the stop hook delivers from once; deleted or
+    stopped, nothing is stored and nothing goes."""
+    listed = [entry.path for entry in snapshot.files]
+    casefold = casefolds(root)
+    try:
+        candidate, left = lane_module.back(view, inputs)
+    except lane_module.LaneError as exc:
+        talk.body(str(exc))
+        return
+    body_text = instructions_module.template(candidate)
+    checked = instructions_module.check(body_text, candidate, listed, inputs, casefold=casefold)
+    if checked.problem is not None:
+        talk.body(f"samt's fixed text failed its own check ({checked.problem}); nothing is sent")
+        return
+    if left:
+        talk.body(LANE_LEFT_OUT.format(count=left))
+    source_words = "the template"
+    while True:
+        text = instructions_module.whole(body_text, candidate)
+        talk.text(text, source=source_words)
+        try:
+            answer = talk.ask(NEXT_ANSWER).strip().lower()
+        except EOFError:
+            answer = ""
+        if answer in ("a", "approve", "y", "yes"):
+            instruction = instructions_module.Instruction(
+                project=trust_key(root),
+                id=candidate.id,
+                kind="lane",
+                phase=candidate.fact.phase,
+                criterion=candidate.fact.criterion,
+                bounds=candidate.bounds,
+                fact=candidate.fact,
+                version=candidate.version,
+                text=text,
+                template=source_words == "the template",
+                stamps=instructions_module.stamps(candidate.fact.off, listed, digest_of, casefold=casefold),
+                state="pending",
+                at=instructions_module.now_at(),
+            )
+            try:
+                instructions_module.write(root, instruction)
+                lane_module.backed(root, path, lane_, instruction.id, candidate.fact.off)
+            except OSError as exc:
+                talk.warn(f"the instruction could not be stored ({exc.strerror or exc}); nothing is delivered, and the text is below to copy by hand")
+            else:
+                hooked = stop_hook_installed(root)
+                talk.body(NEXT_APPROVED if hooked else NEXT_APPROVED_NO_HOOK_AS.format(hooks=talk.door("samt hooks --install")))
+            talk.say(NEXT_COPY_BEGIN, file=sys.stderr)
+            for line in text.splitlines():
+                talk.say(line, file=sys.stderr)
+            talk.say(NEXT_COPY_END, file=sys.stderr, flush=True)
+            _say_local(text, say=talk.say)
+            return
+        if answer in ("e", "edit"):
+            talk.body(NEXT_EDIT)
+            edited = instructions_module.read_paragraph(talk.ask, talk.waiting)
+            if not edited:
+                continue
+            checked = instructions_module.check(edited, candidate, listed, inputs, casefold=casefold)
+            if checked.outside:
+                added = tuple(each for each in checked.outside if each not in candidate.bounds)
+                talk.body(f"bounds: {instructions_module.files_words(candidate.bounds)}, and now {instructions_module.files_words(added)}")
+                try:
+                    confirm = talk.ask(NEXT_CONFIRM_BOUNDS).strip().lower()
+                except EOFError:
+                    confirm = ""
+                if confirm not in ("y", "yes"):
+                    continue
+                candidate = candidate.model_copy(update={"bounds": (*candidate.bounds, *added)})
+                checked = instructions_module.check(edited, candidate, listed, inputs, casefold=casefold)
+            if checked.problem is not None:
+                talk.body(f"the edit failed: {checked.problem}; type it again")
+                continue
+            body_text = checked.text
+            source_words = "your text"
+            continue
+        talk.body("deleted; nothing is sent" if answer in ("d", "delete") else "stopped; nothing is sent")
+        return
+
+
 # --- `samt next`: instructions for the coding agent (the plan, 2026-10-19) -------
 
 next_app = typer.Typer(add_completion=False, pretty_exceptions_show_locals=False)
@@ -10365,6 +10790,7 @@ def next_body(
                     approved += 1
                     talk.body(NEXT_APPROVED if hooked else NEXT_APPROVED_NO_HOOK_AS.format(hooks=talk.door("samt hooks --install")))
                     talk.more(details).body(f"stored in {instructions_module.directory(root)}")
+                    open_lane(root, consent, inputs, instruction, talk=talk)
                 talk.say(NEXT_COPY_BEGIN, file=sys.stderr)
                 for line in text.splitlines():
                     talk.say(line, file=sys.stderr)
@@ -10520,7 +10946,7 @@ HELP_DAILY = (
 )
 HELP_MORE = (
     ("init", "setup", "doctor", "sync", "history", "hooks", "seal", "measure"),
-    ("pause", "resume", "watch", "mcp"),
+    ("pause", "resume", "watch", "mcp", "lane"),
 )
 
 
@@ -10564,6 +10990,8 @@ def main() -> None:
         agents_app(sys.argv[2:], prog_name="samt agents")
     elif sys.argv[1:2] == ["next"]:
         next_app(sys.argv[2:], prog_name="samt next")
+    elif sys.argv[1:2] == ["lane"]:
+        lane_app(sys.argv[2:], prog_name="samt lane")
     elif sys.argv[1:2] == ["mcp"]:
         mcp_app(sys.argv[2:], prog_name="samt mcp")
     elif sys.argv[1:2] == ["sync"]:

@@ -246,7 +246,7 @@ def test_the_wizard_asks_the_five_questions_in_the_order_the_opening_promises(tt
     # question under its mark -- the model second, as promised (it was asked
     # after the hooks until 2026-10-24) -- and the limit as one more.
     root = git_dir(project(tmp_path))
-    result = runner.invoke(setup_app, [str(root)], input="\nautomatic\ny\n\nn\n3\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nautomatic\ny\n\nn\n\n3\n")
     assert result.exit_code == EXIT_OK, result.stderr
     out = result.stdout
     assert out.startswith(samt_setup.OPENING.render() + "\n")
@@ -257,6 +257,7 @@ def test_the_wizard_asks_the_five_questions_in_the_order_the_opening_promises(tt
         "4 of 5  Your tests",
         "4 of 5  How long each test command may take",
         "5 of 5  Automatic checks",
+        "Watch for drift? Enter is yes [Y/n]",
         "one more: The daily budget",
         "Automatic work goes to ",
         f"{root.resolve()}: set up ",
@@ -266,13 +267,14 @@ def test_the_wizard_asks_the_five_questions_in_the_order_the_opening_promises(tt
     consent, _ = load(root)
     assert consent.mode == "automatic" and consent.run_tests and not consent.hooks
     assert consent.daily_limit_usd == 3.0
+    assert consent.lanes is True  # Enter is yes
 
 
 def test_the_run_tests_question_says_what_it_means_in_the_users_words(tty, tmp_path):
     # "(test_passes evidence)" is an evidence type's name, internal; what the
     # yes means is that commands from this project run on this machine.
     root = project(tmp_path)
-    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\nn\nn\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\nn\nn\n\n")
     assert result.exit_code == EXIT_OK, result.stderr
     # The benefit first, yes only for a project you trust, and with no test
     # command quoted yet, that the answer can wait (decided 2026-10-26).
@@ -305,21 +307,21 @@ def test_the_tests_question_names_the_commands_the_goal_quotes(tmp_path):
 
 def test_the_wizard_skips_hooks_in_manual_and_the_limit_outside_automatic(tty, tmp_path):
     root = project(tmp_path)
-    result = runner.invoke(setup_app, [str(root)], input="\nmanual\nn\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nmanual\nn\nn\n")
     assert result.exit_code == EXIT_OK, result.stderr
     assert "5 of 5  Automatic checks\n  Not asked in manual mode: these checks run on their own." in result.stdout
     assert "The daily budget" not in result.stdout
-    assert load(root)[0].mode == "manual"
+    assert load(root)[0].mode == "manual" and load(root)[0].lanes is False
 
 
 def test_enter_keeps_the_current_answers_so_rerunning_changes_only_what_is_typed(tty, tmp_path):
     root = project(tmp_path)
     save(root, Consent(mode="balanced", run_tests=True, hooks=False))
-    result = runner.invoke(setup_app, [str(root)], input="\n\n\n\n\n")
+    result = runner.invoke(setup_app, [str(root)], input="\n\n\n\n\n\n")
     assert result.exit_code == EXIT_OK, result.stderr
     consent, _ = load(root)
     assert consent.mode == "balanced" and consent.run_tests and not consent.hooks
-    changed = runner.invoke(setup_app, [str(root)], input="\n\nn\n\n")
+    changed = runner.invoke(setup_app, [str(root)], input="\n\nn\n\n\n")
     assert changed.exit_code == EXIT_OK
     assert load(changed and root)[0].run_tests is False
 
@@ -335,7 +337,7 @@ def test_flags_answer_what_they_cover_and_the_wizard_asks_the_rest(tty, tmp_path
 
 def test_a_wrong_answer_is_asked_again_and_end_of_input_refuses_with_nothing_written(tty, tmp_path):
     root = project(tmp_path)
-    again = runner.invoke(setup_app, [str(root)], input="\nsometimes\nbalanced\nmaybe\ny\n\nn\n")
+    again = runner.invoke(setup_app, [str(root)], input="\nsometimes\nbalanced\nmaybe\ny\n\nn\n\n")
     assert again.exit_code == EXIT_OK, again.stderr
     assert "one of: manual, balanced, automatic" in again.stdout and "y or n" in again.stdout
     assert load(root)[0].mode == "balanced"
@@ -506,6 +508,9 @@ def test_setup_declares_exactly_its_flags():
         "--timeout": True,
         "--price-in": True,
         "--price-out": True,
+        "--lanes": True,
+        "--no-lanes": True,
+        "--lane-limit": True,
         "--show": True,
         "--store": True,
         "--forget-key": True,
@@ -767,26 +772,26 @@ def test_a_local_destination_names_its_server_in_show_and_a_price_change_is_a_ra
 
 def test_the_wizard_asks_the_price_only_where_the_provider_sends_none_and_enter_keeps_it(tty, openai, tmp_path):
     root = project(tmp_path)
-    first = runner.invoke(setup_app, [str(root)], input="balanced\nn\nn\n0.4\n1.6\n")
+    first = runner.invoke(setup_app, [str(root)], input="balanced\nn\nn\n\n0.4\n1.6\n")
     assert first.exit_code == EXIT_OK, first.stderr
     assert "Find the price of gpt-4.1-mini on OpenAI, in USD per million tokens." in first.stdout
     assert load(root)[0].price == TYPED
-    again = runner.invoke(setup_app, [str(root)], input="\n\n\n\n\n")
+    again = runner.invoke(setup_app, [str(root)], input="\n\n\n\n\n\n")
     assert again.exit_code == EXIT_OK, again.stderr
     assert "Enter keeps 0.40" in again.stdout and "Enter keeps 1.60" in again.stdout and load(root)[0].price == TYPED
     # Outside Automatic, Enter with no number to keep is no price at all.
     other = project(tmp_path / "other")
-    none = runner.invoke(setup_app, [str(other)], input="balanced\nn\nn\n\n")
+    none = runner.invoke(setup_app, [str(other)], input="balanced\nn\nn\n\n\n")
     assert none.exit_code == EXIT_OK, none.stderr
     assert load(other)[0].price is None
     # A wrong answer is asked again.
-    wrong = runner.invoke(setup_app, [str(other)], input="balanced\nn\nn\nfree\n-1\n0.4\n1.6\n")
+    wrong = runner.invoke(setup_app, [str(other)], input="balanced\nn\nn\n\nfree\n-1\n0.4\n1.6\n")
     assert wrong.exit_code == EXIT_OK and wrong.stdout.count("0 or above") == 2 and load(other)[0].price == TYPED
 
 
 def test_the_wizard_skips_the_price_on_a_row_that_sends_one(tty, tmp_path):
     root = project(tmp_path)
-    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\nn\nn\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\nn\nn\n\n")
     assert result.exit_code == EXIT_OK, result.stderr
     assert "What a call costs" not in result.stdout and load(root)[0].price is None
     assert "  price       the provider's own figure, sent with each call" in result.stdout.splitlines()
@@ -1896,7 +1901,7 @@ def test_the_hooks_question_names_the_agents_found_here(tty, tmp_path):
     ) in screen
     # The CLI hands in what it detects: the suite's home holds Claude Code's directory alone.
     root = project(tmp_path)
-    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\nn\nn\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\nn\nn\n\n")
     assert result.exit_code == EXIT_OK, result.stderr
     assert "one when Claude Code says its work is done" in flat(result.stdout), result.stdout
 
@@ -1943,20 +1948,20 @@ def test_a_timeout_off_a_terminal_may_lower_and_a_raise_is_refused_naming_it(no_
 
 def test_the_wizard_asks_the_timeout_after_yes_to_the_tests_with_a_default_and_an_example(tty, tmp_path):
     root = project(tmp_path)
-    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\ny\n600\nn\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nbalanced\ny\n600\nn\n\n")
     assert result.exit_code == EXIT_OK, result.stderr
     assert "How long each test command may take" in result.stdout
     assert "Seconds? Enter keeps 120 (the default); or a number, for example 600: " in result.stdout
     consent, _ = load(root)
     assert consent.run_tests and consent.timeout == 600
     # Enter keeps the recorded one; a wrong answer is asked again.
-    again = runner.invoke(setup_app, [str(root)], input="\n\n\nsoon\n0\n300\n\n")
+    again = runner.invoke(setup_app, [str(root)], input="\n\n\nsoon\n0\n300\n\n\n")
     assert again.exit_code == EXIT_OK, again.stderr
     assert "Seconds? Enter keeps 600; or a number: " in again.stdout
     assert "a number of seconds, 1 or above" in again.stdout
     assert load(root)[0].timeout == 300
     # Not asked when the tests do not run, and the recorded answer is kept.
-    kept = runner.invoke(setup_app, [str(root)], input="\n\nn\n\n")
+    kept = runner.invoke(setup_app, [str(root)], input="\n\nn\n\n\n")
     assert kept.exit_code == EXIT_OK, kept.stderr
     assert "How long each test command may take" not in kept.stdout and load(root)[0].timeout == 300
     # A flag answers it, and the wizard asks the rest.
@@ -1997,7 +2002,7 @@ def test_automatic_is_said_as_a_daily_budget_and_its_follow_up_asks_it_in_those_
     # Screen S3 of the plan: the limit Automatic always had,
     # said as a budget; the answers recorded are the same as before.
     root = git_dir(project(tmp_path))
-    result = runner.invoke(setup_app, [str(root)], input="\nautomatic\ny\n\nn\n0.40\n")
+    result = runner.invoke(setup_app, [str(root)], input="\nautomatic\ny\n\nn\n\n0.40\n")
     assert result.exit_code == EXIT_OK, result.stderr
     out = result.stdout
     assert "automatic  spends up to a daily budget without asking" in out
@@ -2012,7 +2017,7 @@ def test_automatic_is_said_as_a_daily_budget_and_its_follow_up_asks_it_in_those_
     consent, _ = load(root)
     assert consent.mode == "automatic" and consent.daily_limit_usd == 0.40
     # Again: Enter keeps the budget recorded, and the question says so.
-    again = runner.invoke(setup_app, [str(root)], input="\n\n\n\n\n\n\nn\n")
+    again = runner.invoke(setup_app, [str(root)], input="\n\n\n\n\n\n\n\nn\n")
     assert "  Enter keeps $0.40; or type an amount in dollars.\nLet samt spend up to how much a day without asking? " in again.stdout
     assert load(root)[0].daily_limit_usd == 0.40
 
@@ -2021,3 +2026,58 @@ def test_the_summary_and_show_say_the_budget_row():
     assert samt_setup.budget_words(0.4) == "$0.40 a day without asking; past it, samt asks"
     assert samt_setup.budget_words(None) == "none"
     assert samt_setup.MODE_CHOICES["automatic"] == "spends up to a daily budget without asking"
+
+
+# --- watching for drift: one question, one key ----------------------------------------------
+
+
+def test_watching_for_drift_is_one_question_where_enter_is_yes():
+    said: list[str] = []
+    prompts: list[str] = []
+
+    def ask(prompt: str) -> str:
+        prompts.append(prompt)
+        return ""
+
+    consent = resolve(DEFAULT, Answers(), tty=True, ask=ask, say=said.append)
+    assert consent.lanes is True
+    assert prompts[-1] == "Watch for drift? Enter is yes [Y/n] "
+    assert "outside that task's files and tells you, never the agent" in " ".join(" ".join(said).split())
+    # Enter keeps an answer already given; n turns it off.
+    assert resolve(Consent(lanes=False), Answers(), tty=True, ask=lambda _: "", say=lambda _: None).lanes is False
+    assert resolve(DEFAULT, Answers(), tty=True, ask=lambda prompt: "n" if "drift" in prompt else "", say=lambda _: None).lanes is False
+
+
+def test_a_flag_answers_it_and_asks_nothing():
+    def never(prompt: str) -> str:
+        raise AssertionError(f"asked {prompt!r}")
+
+    consent = resolve(DEFAULT, Answers(mode="balanced", run_tests=False, hooks=False, lanes=True, lane_limit=5), tty=True, ask=never, say=lambda _: None)
+    assert consent.lanes is True and consent.lane_limit == 5
+    # A flag for another answer leaves this one as it was.
+    assert resolve(Consent(lanes=True), Answers(mode="manual"), tty=False).lanes is True
+
+
+def test_off_a_terminal_turning_the_watch_off_or_a_higher_limit_is_a_raise():
+    watched = Consent(lanes=True)
+    with pytest.raises(SetupError, match="watching for drift on -> off"):
+        resolve(watched, Answers(lanes=False), tty=False)
+    with pytest.raises(SetupError, match="lane limit 3 -> 10"):
+        resolve(watched, Answers(lane_limit=10), tty=False)
+    # Watching more is never a raise: on, or a lower limit.
+    assert resolve(DEFAULT, Answers(lanes=True), tty=False).lanes is True
+    assert resolve(watched, Answers(lane_limit=2), tty=False).lane_limit == 2
+
+
+@pytest.mark.parametrize("limit", [0, 1000])
+def test_a_limit_out_of_range_is_refused(limit):
+    with pytest.raises(SetupError, match="1 to 999"):
+        resolve(DEFAULT, Answers(lanes=True, lane_limit=limit), tty=True, ask=lambda _: "", say=lambda _: None)
+
+
+def test_the_summary_says_the_drift_row_once_answered(tmp_path):
+    root = project(tmp_path)
+    assert "drift" not in samt_setup.render(root, Consent(), None)
+    on = samt_setup.render(root, Consent(lanes=True, lane_limit=2), None)
+    assert "drift watched -- you are told when 2 files change outside a task's files, or at once when an existing test is lost" in " ".join(on.split())
+    assert "  drift       not watched" in samt_setup.render(root, Consent(lanes=False), None)

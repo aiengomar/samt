@@ -540,8 +540,10 @@ def test_only_the_cli_imports_the_baseline_module():
     # So does `samt next`'s store (step 5, 2026-10-19), which also reads the
     # attributed paths and the stamps' rule for an instruction's bounds. And
     # the closed loop's count (item 4 of the plan,
-    # 2026-11-17), sealed and kept under the slug the same way.
-    assert importers == {"cli.py", "findings.py", "instructions.py", "loop.py"}
+    # 2026-11-17), sealed and kept under the slug the same way. And the lane
+    # (2026-12-21), which seals its store the same way and stamps files by
+    # the record's rule.
+    assert importers == {"cli.py", "findings.py", "instructions.py", "lane.py", "loop.py"}
 
 
 def test_nothing_in_the_pipeline_is_handed_the_record():

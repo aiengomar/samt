@@ -41,6 +41,11 @@ Its rules:
   not also a next step. A finding on a criterion the report fails is a
   second candidate with its own facts, said to be about the same
   criterion. Never a ranking: the order is the plan's and the goal's.
+  An eighth kind, `lane`, is never a candidate here: `samt lane` builds it
+  from the template alone, no model, when the owner sends the coding agent
+  back to a task's lane, and it is stored and delivered as every approved
+  instruction is (docs/boundaries/lane.md, 2026-12-21). An approval here
+  also opens that instruction's lane, where the project watches for drift.
 - **Every fact is code's, and the facts are the table's**
   (`instructions.Fact`, `candidates`). The report is this run's own, never
   history (decided 2026-10-19, question 1). `unclear` findings are set aside

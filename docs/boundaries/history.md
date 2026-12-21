@@ -82,6 +82,15 @@ CONTRADICTED first appeared in. The whole feature rests on one rule:
   no key for it. `samt next` runs the checks itself and records that run
   through `cli.record` as `samt agents` does: a history entry like any full
   run's, never an entry that holds an instruction.
+- **The lanes are not history either** (`lane.py`, 2026-12-21). A lane
+  -- a task's goal line and files, the stamps of every file when it opened,
+  and the owner's widenings, ignores and send-backs -- is one sealed file
+  under `<config>/samt/lanes/<project>/`, outside the repo for the reason
+  the findings store is. `samt history` prints a section `lanes`, one line
+  per lane and one per decision, and with `--json` a key `lanes` with no
+  stamps, and says where the store is kept. A full run's entry carries the
+  open lane inside its report (`Report.lane`, display beside the verdicts);
+  nothing in the pipeline reads it (docs/boundaries/lane.md).
 - **Writing it can never change an outcome.** `record` returns lines to say
   and raises nothing; a failed write is a stderr note or a footer line, with
   every verdict and exit code exactly as they were. One file per run, written
