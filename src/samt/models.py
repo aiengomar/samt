@@ -1051,8 +1051,12 @@ class Limits(BaseModel):
 
     max_outlined_files: int = Field(default=400, ge=1)
     max_symbols_per_file: int = Field(default=60, ge=1)
-    max_outline_bytes: int = Field(default=512_000, ge=1)
-    """Above this a file is listed but not parsed: generated or vendored."""
+    max_outline_bytes: int = Field(default=1_048_576, ge=1)
+    """Above this a file is listed but not parsed: generated or vendored.
+    Counted with line endings as LF (`snapshot.lf_size`), so a checkout
+    that writes CRLF outlines the same files as one that writes LF. 1 MB
+    since 2026-12-21: a module of this repository came within 205 bytes of
+    the 512,000 before it, and over it in a CRLF checkout."""
 
 
 class Snapshot(BaseModel):

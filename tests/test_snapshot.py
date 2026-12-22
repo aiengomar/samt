@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 from samt.models import FileEntry, Limits, Snapshot
-from samt.snapshot import LINK, SKIP_DIRS, SnapshotError, changed, fingerprint, render, symbols_by_path, take
+from samt.snapshot import LINK, SKIP_DIRS, SnapshotError, changed, fingerprint, lf_size, render, symbols_by_path, take
 
 # A module with one of everything the outline has an opinion about: a plain
 # function, an async one, a class with a method, a function nested inside that
@@ -307,6 +307,89 @@ def test_a_file_over_the_outline_size_limit_is_listed_not_parsed(tmp_path: Path)
     assert paths(snapshot) == ["huge.py"]
     assert outline(snapshot, "huge.py") == []
     assert "over the outline size limit" in file_entry(snapshot, "huge.py").note
+
+
+# --- the outline size limit: 1 MB, counted with line endings as LF -----------------
+#
+# Found 2026-12-21: this repository's cli.py was 511,795 bytes as committed
+# (LF) and 522,858 in a Windows checkout (CRLF), so the old 512,000 outlined
+# it on Linux and not on Windows, and the derived block read differently on
+# each. Bytes written with `write_bytes`: `write_text` on Windows would turn
+# every LF into CRLF.
+
+
+def _lines(ending: bytes, count: int = 40) -> bytes:
+    return b"".join(b"def f%d():" % n + ending + b"    pass" + ending for n in range(count))
+
+
+def test_the_outline_limit_is_one_megabyte():
+    assert Limits().max_outline_bytes == 1_048_576
+
+
+def test_a_file_between_the_old_limit_and_one_megabyte_is_outlined(tmp_path: Path):
+    body = b"def big():\n    pass\n" + b"# padding\n" * 60_000  # about 620,000 bytes
+    assert 512_000 < len(body) < 1_048_576
+    (tmp_path / "big.py").write_bytes(body)
+    snapshot = take(tmp_path)
+    assert outline(snapshot, "big.py") == ["function:big"]
+    assert file_entry(snapshot, "big.py").note is None
+
+
+def test_lf_size_counts_each_crlf_as_one_byte_and_nothing_else():
+    assert lf_size(b"") == 0
+    assert lf_size(b"a\nb\n") == 4
+    assert lf_size(b"a\r\nb\r\n") == 4
+    assert lf_size(b"a\rb\r") == 4  # a lone CR is a line ending of its own, one byte already
+    assert lf_size(b"a\r\r\nb") == 4
+    assert lf_size(_lines(b"\r\n")) == len(_lines(b"\n"))
+
+
+def test_a_crlf_and_an_lf_copy_of_the_same_file_get_the_same_outline_at_every_limit(tmp_path: Path):
+    lf, crlf = _lines(b"\n"), _lines(b"\r\n")
+    assert len(crlf) > len(lf)
+    for at, data in (("lf", lf), ("crlf", crlf)):
+        (tmp_path / at).mkdir()
+        (tmp_path / at / "same.py").write_bytes(data)
+    # Below both sizes, between the LF and the CRLF size (where the old rule
+    # outlined the LF copy alone), at the LF size exactly, and above both.
+    for limit in (len(lf) - 1, len(lf), (len(lf) + len(crlf)) // 2, len(crlf) + 1):
+        taken = {at: take(tmp_path / at, Limits(max_outline_bytes=limit)) for at in ("lf", "crlf")}
+        assert outline(taken["lf"], "same.py") == outline(taken["crlf"], "same.py"), limit
+        assert file_entry(taken["lf"], "same.py").note == file_entry(taken["crlf"], "same.py").note, limit
+    between = Limits(max_outline_bytes=(len(lf) + len(crlf)) // 2)
+    assert outline(take(tmp_path / "crlf", between), "same.py")[:2] == ["function:f0", "function:f1"]
+    over = file_entry(take(tmp_path / "crlf", Limits(max_outline_bytes=len(lf) - 1)), "same.py").note
+    assert over == f"not outlined: {len(lf)} bytes, over the outline size limit"
+
+
+def test_a_crlf_and_an_lf_tree_derive_the_same_block(tmp_path: Path):
+    from samt.sync import derive
+
+    for at, ending in (("lf", b"\n"), ("crlf", b"\r\n")):
+        root = tmp_path / at
+        (root / "src").mkdir(parents=True)
+        (root / "tests").mkdir()
+        (root / "src" / "app.py").write_bytes(_lines(ending))
+        (root / "tests" / "test_app.py").write_bytes(b"def test_one():" + ending + b"    pass" + ending)
+    lf_size_of_app = len(_lines(b"\n"))
+    limits = Limits(max_outline_bytes=lf_size_of_app)  # the CRLF copy is over it on disk
+    assert derive(take(tmp_path / "lf", limits)) == derive(take(tmp_path / "crlf", limits))
+    assert "not outlined" not in derive(take(tmp_path / "crlf", limits))
+
+
+def test_a_file_past_twice_the_limit_is_not_read(tmp_path: Path, monkeypatch):
+    (tmp_path / "huge.py").write_bytes(b"x = 1\r\n" * 100)
+    read: list[Path] = []
+    real = Path.read_bytes
+
+    def reading(self: Path) -> bytes:
+        read.append(self)
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", reading)
+    snapshot = take(tmp_path, Limits(max_outline_bytes=10))
+    assert read == []
+    assert file_entry(snapshot, "huge.py").note == "not outlined: 700 bytes, over the outline size limit"
 
 
 def test_the_outline_budget_stops_parsing_and_says_so(tmp_path: Path):

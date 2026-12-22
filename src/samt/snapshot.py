@@ -440,6 +440,11 @@ def _symbols(
         if not location.is_file():
             return [], "not outlined: not a regular file"
         size = location.stat().st_size
+        # Each CRLF counts one byte less, so at most half the bytes on disk
+        # go: past twice the limit no line ending brings a file under it,
+        # and it is never read.
+        if size <= 2 * limits.max_outline_bytes:
+            size = lf_size(location.read_bytes())
     except OSError:
         return [], "not outlined: could not be read"
     if size > limits.max_outline_bytes:
@@ -458,6 +463,15 @@ def _symbols(
         note = f"{truncated}; {note}" if note else truncated
         return symbols[:shown], note
     return symbols, note
+
+
+def lf_size(data: bytes) -> int:
+    """A file's size with its line endings as LF: each CRLF one byte. The
+    outline limit is measured so (`Limits.max_outline_bytes`), on the same
+    text the outline is parsed from -- a text read turns CRLF into LF -- so
+    the same file outlines alike in a CRLF checkout (Windows, `autocrlf`)
+    and an LF one, and the derived block reads the same on every system."""
+    return len(data) - data.count(b"\r\n")
 
 
 # --- rendering ----------------------------------------------------------------
