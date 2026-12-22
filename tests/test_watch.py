@@ -833,6 +833,26 @@ def only_quiet() -> bool:
     return True
 
 
+def _breakpoint(edges: list[tuple[int, str]], cells: int) -> str:
+    return [name for edge, name in edges if cells >= edge][-1]
+
+
+def resized(app, width: int, height: int) -> bool:
+    """The screen has taken the size `pilot.resize_terminal` asked for.
+
+    The app gets the resize at once, but hands it to the screen only from a
+    1/120 s timer, and the screen sets its breakpoint classes and lays itself
+    out only then: one `pilot.pause` can come back first. On Windows CI under
+    Python 3.12 the sidebar test read `-wide -tall` after a resize to 80x30.
+    `settle` on this after every resize."""
+    screen = app.screen
+    return (
+        screen.size == (width, height)
+        and screen.has_class(_breakpoint(WatchApp.HORIZONTAL_BREAKPOINTS, width))
+        and screen.has_class(_breakpoint(WatchApp.VERTICAL_BREAKPOINTS, height))
+    )
+
+
 async def settle(app, pilot, until, *, timeout: float = SETTLE_TIMEOUT) -> None:
     """Wait until `until()` holds and the window is quiet; past `timeout`,
     fail with what was awaited and what the window held.
@@ -1180,7 +1200,7 @@ async def test_a_tiny_terminal_still_renders_and_takes_keys(planted: Path):
     async with app.run_test(size=(40, 12)) as pilot:
         await settle(app, pilot, lambda: finished(app, Tier.LOOK) == 1)
         await pilot.resize_terminal(20, 5)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 20, 5))
         await pilot.press("C")
         await settle(app, pilot, lambda: app.session.runs == 1)
         assert app.screen.has_class("-narrow")
@@ -1190,7 +1210,7 @@ async def test_a_tiny_terminal_still_renders_and_takes_keys(planted: Path):
         await pilot.pause()
         assert app.session.pane == "phases"
         await pilot.resize_terminal(100, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 100, 30))
         assert app.screen.has_class("-wide")
     assert calls == [planted]
 
@@ -1673,7 +1693,7 @@ async def test_a_chat_turn_writes_nothing_and_survives_20x5(planted: Path):
         await settle(app, pilot, lambda: finished(app, Tier.CHAT) == 1)
         assert len(asked) == 1
         await pilot.resize_terminal(20, 5)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 20, 5))
         assert "samt watch" in shown(app, "#header")
         await pilot.press("escape")
         await pilot.press("Q")
@@ -2098,7 +2118,7 @@ async def test_the_bar_follows_the_window_and_a_narrow_one_keeps_the_counts(plan
         (drawn,) = [line for line in view.split("\n") if line.startswith("  [")]
         assert len(drawn) == 2 + cells_for(28) + 2
         await pilot.resize_terminal(12, 24)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 12, 24))
         view = shown(app, "#view")
         assert "  met 0  not met 2  unexamined 0" in view
         assert not any(line.startswith("  [") for line in view.split("\n"))
@@ -2223,7 +2243,7 @@ async def test_the_status_cell_is_one_column_and_a_long_line_ends_in_an_ellipsis
         # A narrow window trims the line, not the cell, and the peek shows it
         # whole while highlighted. A resize re-renders from the event's size.
         await pilot.resize_terminal(40, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 40, 30))
         rows = [line for line in rendered(app, 200).split("\n") if "▸" in line]
         assert {row.index("▸") for row in rows} == {STATUS_WIDTH}
         assert all(row.endswith("…") and len(row) <= 36 for row in rows), rows
@@ -2584,15 +2604,15 @@ async def test_the_mark_tops_the_sidebar_and_the_overview_sits_above_the_report_
         assert body_shown(app) == before == "\n".join(body(app.session))
         # The rail and the hidden sidebar carry no mark; nor does a short window.
         await pilot.resize_terminal(80, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 80, 30))
         assert not app.query_one("#mark").display
         await pilot.resize_terminal(12, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 12, 30))
         narrow = shown(app, "#overview")
         assert "[" not in narrow and narrow.endswith("met 1  not met 2  unexamined 0")
         # A short window folds the phase lines into the one-line strip.
         await pilot.resize_terminal(100, SHORT_ROWS - 1)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 100, SHORT_ROWS - 1))
         assert not app.query_one("#mark").display
         assert shown(app, "#overview").startswith("✓ 1  ▸ 2\n[")
     assert calls == [planted]
@@ -2639,7 +2659,7 @@ async def test_a_trimmed_line_shows_in_full_under_the_body_while_highlighted(pla
         await settle(app, pilot, lambda: app.session.runs == 1)
         assert not app.query_one("#peek").has_class("-shown")
         await pilot.resize_terminal(40, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 40, 30))
         # Move onto the long criterion line of phase 2.
         await pilot.press("down")
         await pilot.press("down")
@@ -3615,7 +3635,7 @@ async def test_the_sidebar_is_full_at_120_a_rail_at_80_and_hidden_at_50_until_ta
         text, _ = frame(app)
         assert "Settings  o" in text and "Phases    p" in text
         await pilot.resize_terminal(80, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 80, 30))
         assert app.screen.has_class("-rail") and side.region.width == 4
         assert not app.query_one("#side-home .name").display and app.query_one("#side-home .letter").display
         assert not app.query_one("#mark").display
@@ -3624,7 +3644,7 @@ async def test_the_sidebar_is_full_at_120_a_rail_at_80_and_hidden_at_50_until_ta
         await pilot.pause()
         assert app.session.pane == "phases"
         await pilot.resize_terminal(50, 30)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 50, 30))
         assert app.screen.has_class("-narrow") and not side.display
         assert shown(app, "#tabs").endswith("tab: menu")
         # Tab opens the sidebar over the pane; Escape closes it.
@@ -3649,7 +3669,7 @@ async def test_the_sidebar_is_full_at_120_a_rail_at_80_and_hidden_at_50_until_ta
         await pilot.pause()
         assert not side.display
         await pilot.resize_terminal(120, 40)
-        await pilot.pause()
+        await settle(app, pilot, lambda: resized(app, 120, 40))
         assert side.display and side.region.width == 15
     assert calls == []
 

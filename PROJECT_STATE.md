@@ -3741,6 +3741,7 @@ cannot be contradicted by a failing command.
 - 2026-12-21 -- the first-run guide asks `Watch for drift?` too (offline, no model called, no tag made), on the `compass-lane` branch: `src/samt/cli.py` -- the guide's `drift` step before *Ready* (`_guide_drift`, `DRIFT_QUESTION`, rows `y` and `n`, Enter is yes), its answer recorded with the setup (`_guide_consent`) and ticked as it is done; `src/samt/setup.py` -- `ReadyFacts.lanes` and the ready screen's `drift` line; `docs/boundaries/lane.md` -- the guide's screen; `tests/test_guide.py` -- the drift screen's tests and one more answer and step in each walk; `tests/test_keyboard.py` -- the screen after the review; `tests/test_screens.py` -- the drift answer in each captured setup; `src/samt/cli.py` -- a lane store's notice through `screen.warning`; `tests/test_baseline.py`, `tests/test_cli.py`, `tests/test_cli_deep.py`, `tests/test_env.py` -- schema 11 and `lane.py` among the baseline's importers.
 - 2026-12-21 -- the window's setup and Home's count of what `samt next` could write, after the drift question and the `lane` kind (offline, no model called, no tag made), on the `compass-lane` branch: `src/samt/views.py` -- `NAMED_KINDS` gains `lane`; `tests/test_watch.py` -- `FIRST_SETUP` answers the drift question.
 - 2026-12-21 -- the outline size limit raised to 1 MB and measured with line endings as LF, so a CRLF and an LF checkout outline the same files and derive the same block (offline, no model called, no tag made), on the `outline-limit` branch: `src/samt/models.py` -- `Limits.max_outline_bytes` from 512,000 to 1,048,576; `src/samt/snapshot.py` -- `lf_size`, the size a file is held to the limit by, each CRLF one byte, a file past twice the limit never read; `tests/test_snapshot.py` -- the limit, a file between the old limit and the new outlined, `lf_size`, a CRLF and an LF copy of one file alike at every limit, a CRLF and an LF tree deriving the same block, a file past twice the limit not read.
+- 2026-12-22 -- the window tests wait for a resize to reach the screen (offline, no model called, no tag made), on the `fix/resize-settle` branch: `tests/test_watch.py` -- `resized`, true once the screen has the size `pilot.resize_terminal` asked for and the breakpoint classes for it; each of the twelve resizes followed by a bare `pilot.pause()` now `settle`s on it, after the sidebar test read `-wide -tall` after a resize to 80x30 on Windows CI under Python 3.12.
 
 ## Structure notes
 src-layout: package at `src/samt/`, built by `uv_build`, entry point
@@ -3894,7 +3895,7 @@ the draft offered with that key, `samt doctor`, `samt setup --show`,
 Non-negotiables, evidence types table, verdict names, scope boundaries: see CLAUDE.md.
 Never change without explicit approval.
 
-<!-- samt:derived begin 2026-12-21 -->
+<!-- samt:derived begin 2026-12-22 -->
 ## Derived from the disk
 Written by `samt sync --write`; edits inside this block are overwritten.
 Observations, not claims: nothing here says an acceptance criterion is met.
@@ -3910,7 +3911,7 @@ Observations, not claims: nothing here says an acceptance criterion is met.
 - `docs/images/` — 2 files: caught.svg, logo.png
 - `src/` — 336 files, 25 test functions; 1 subdirectory: samt (1963 top-level symbols)
 - `src/samt/` — 336 files, 25 test functions; 2 subdirectories: agent_baselines, goldens; 44 files here (1963 top-level symbols)
-- `tests/` — 389 files, 3188 test functions; 2 subdirectories: fixtures, golden; 68 files here (3970 top-level symbols)
+- `tests/` — 389 files, 3188 test functions; 2 subdirectories: fixtures, golden; 68 files here (3972 top-level symbols)
 - `tests/fixtures/` — 234 files; 11 subdirectories: agents, deep, draft, gemini, golden, hooks, next, observe, pick, plain, probe; 2 files here: proposer_response.json, self_run_20261001.json
 - `tests/golden/` — 87 files, 117 test functions; 1 subdirectory: expected; 8 files here: __init__.py, test_agent_goldens.py, test_agents_measured.py, test_golden.py, test_investigated.py, test_next_recorded.py, test_observed.py, test_pick_recorded.py (200 top-level symbols)
 - 2 files listed but not outlined, so test functions there are not counted
