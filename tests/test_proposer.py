@@ -2916,3 +2916,42 @@ def test_the_split_the_goal_message_appears_only_past_the_ceiling():
         "The model ran out of room (16,384 tokens, Samt's allowance for 40 criteria) before finishing its proposal. "
         "At most 30 criteria are sure to fit under the 16,384-token ceiling; split the goal."
     )
+
+
+GROQ_WRONG_SHAPE = (
+    "Error code: 400 - {'error': {'message': \"Tool call validation failed: parameters for tool propose did not "
+    "match schema: errors: [missing properties: 'evidence', additionalProperties 'phase' not allowed, "
+    + "'/claims/0/evidence/type': value must be one of 'file_exists', 'contains', 'test_passes', " * 20
+    + "]\", 'type': 'invalid_request_error', 'code': 'tool_use_failed', 'failed_generation': '{...}'}}"
+)
+
+
+def test_a_reply_the_provider_refused_as_the_wrong_shape_is_one_short_line():
+    # Seen live 2026-12-22: openai/gpt-oss-120b on Groq, and a whole page of
+    # schema errors printed. One line: what happened, and the way out.
+    from samt.proposer import _status_message
+
+    groq = providers.select({providers.PROVIDER_ENV: "groq", "GROQ_API_KEY": "x"})
+    said = _status_message(400, GROQ_WRONG_SHAPE, "openai/gpt-oss-120b", groq)
+    assert said == (
+        "openai/gpt-oss-120b on Groq replied in the wrong shape for samt's tool, and Groq refused the reply; "
+        "nothing is measured on Groq yet: samt setup can choose a measured model on OpenRouter."
+    )
+    assert "\n" not in said and "evidence" not in said and "Error code" not in said
+    # On a row with a measured default, that model is named.
+    openrouter = providers.select({"OPENROUTER_API_KEY": "x"})
+    from samt import measure
+
+    measured = measure.derived(openrouter.provider.name, openrouter.base_url, None).chosen.destination.model
+    said = _status_message(400, GROQ_WRONG_SHAPE, "some/other-model", openrouter)
+    assert said.endswith(f"; {measured} is measured on OpenRouter: samt setup chooses it.")
+    said = _status_message(400, GROQ_WRONG_SHAPE, measured, openrouter)
+    assert said.endswith("; it is the measured default here, so retry, or samt setup chooses another model.")
+
+
+def test_a_wrong_shape_400_through_propose_is_the_short_line(project, monkeypatch):
+    _, inputs, text = project
+    with pytest.raises(ProposerError, match="replied in the wrong shape") as exc_info:
+        propose(text, inputs, client=FakeClient(error=status_error(400, GROQ_WRONG_SHAPE)))
+    assert "evidence" not in str(exc_info.value)
+    assert exc_info.value.__cause__ is None

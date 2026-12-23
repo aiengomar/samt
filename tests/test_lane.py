@@ -345,8 +345,9 @@ def test_no_line_the_lane_says_carries_a_verdict_word(tmp_path):
     for line in said:
         for word in VERDICT_WORDS:
             assert not __import__("re").search(rf"\b{word}\b", line), (word, line)
-    # The angle is never a bare number: its unit stands beside it.
-    assert "3 files changed off the lane" in lane.alert_lines(view)[0]
+    # The angle is never a bare number: its unit stands beside it, the
+    # test file that lost a test function said apart from the rest.
+    assert "1 test file lost tests, 2 other files changed off the lane" in lane.alert_lines(view)[0]
 
 
 def test_no_field_of_the_lane_is_a_confidence_a_score_or_a_probability():
@@ -489,3 +490,56 @@ def test_a_stamp_for_a_gone_file_is_absent():
         limit=3, angle=1, tests=[lane.OffLane(path="t.py", kind="gone", then_tests=2)],
     )
     assert lane.stamps_now(view, lambda path: None) == {"t.py": baseline.ABSENT}
+
+
+# --- the words, after a trial on a real project (2026-12-22) ---------------------------
+
+
+def test_a_widened_file_that_lost_tests_is_not_called_off_the_lane(tmp_path):
+    # `w` widened the lane to a test file that had lost tests: the loss
+    # still counts (a lane licenses a change, never a loss), and the words
+    # say what it is, never "1 file changed off the lane".
+    root = project(tmp_path)
+    path, made = opened(root)
+    write(root, "tests/test_cli.py", "def test_cli():\n    pass\n")
+    lane.widen(root, path, made, ["tests/test_cli.py"])
+    view = view_of(root)
+    assert view.angle == 1 and view.alert == "test"
+    assert lane.count_line(view).startswith("lane 1.2: 1 test file lost tests since ")
+    assert "changed off the lane" not in lane.count_line(view)
+    assert lane.status_line(view) == "lane 1.2: 1 test file lost tests; limit 3"
+    assert "off the lane" not in lane.alert_lines(view)[0]
+
+
+def test_without_a_lost_test_the_words_are_as_before(tmp_path):
+    root = project(tmp_path)
+    opened(root)
+    write(root, "notes/db.py", "X = 2\n")
+    view = view_of(root)
+    assert lane.count_line(view).startswith("lane 1.2: 1 file changed off the lane since ")
+    assert lane.status_line(view) == "lane 1.2: 1 file off; limit 3"
+
+
+BOLD_GOAL = GOAL.replace(
+    "- `notes/store.py` defines `def save`: notes are saved to disk",
+    "- **1.2** `notes/store.py` defines `def save`: notes are **saved** to disk",
+)
+
+
+def test_the_goal_line_says_its_number_once_and_no_markdown_stars(tmp_path):
+    # Found 2026-12-22: a goal that numbers its own criteria in bold printed
+    # `1.2 **1.2** ...` in samt lane and in the instruction sent back.
+    root = project(tmp_path)
+    (root / "FINAL_RESULT.md").write_bytes(BOLD_GOAL.encode("utf-8"))
+    opened(root)
+    write(root, "notes/db.py", "X = 2\n")
+    view = view_of(root)
+    # The store keeps the goal's words as written.
+    assert view.goal_line.startswith("**1.2** ")
+    assert "  goal line: 1.2 `notes/store.py` defines `def save`: notes are saved to disk" in lane.screen_lines(view)
+    candidate, _ = lane.back(view, load(root), at="2026-12-21T10:30:00Z")
+    body = instructions.template(candidate)
+    assert body.startswith("Return to 1.2: `notes/store.py` defines `def save`: notes are saved to disk. ")
+    assert "**" not in body
+    listed = [entry.path for entry in take(root).files]
+    assert instructions.check(body, candidate, listed, load(root)).problem is None

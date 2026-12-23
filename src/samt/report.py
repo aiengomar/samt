@@ -84,6 +84,7 @@ from samt.models import (
     anchors_of,
     checked_words,
     command_shaped,  # noqa: F401  re-exported: this is where its readers found it
+    criterion_words,
     guard,
     placeholder,
     quoted_files,
@@ -433,7 +434,7 @@ def header_lines(report: Report) -> list[str]:
             # in the project that this run found, and the line must not read
             # as one.
             looked = "" if (p, c) not in report.not_proposed else " -- not proposed this run"
-            lines.append(f"Next: {p}.{c} {phase.criteria[c - 1].text}{looked}")
+            lines.append(f"Next: {p}.{c} {criterion_words(f'{p}.{c}', phase.criteria[c - 1].text)}{looked}")
         else:
             blocked = [
                 f"{phase.number}.{c.number}"
@@ -613,7 +614,7 @@ def phase_lines(phase: PhaseReport, current: bool, *, details: bool = False, onc
     (the plan)."""
     lines = [f"Phase {phase.number} -- {phase_title(phase)}  [{phase_label(phase, current)}]"]
     for criterion in phase.criteria:
-        lines.append(f"  {phase.number}.{criterion.number} {tag(criterion)} {criterion.text}")
+        lines.append(f"  {phase.number}.{criterion.number} {tag(criterion)} {criterion_words(f'{phase.number}.{criterion.number}', criterion.text)}")
         for result in criterion.results:
             words = checked_words(result.claim)
             lines.append(f"        {result.verdict.value:<{_VERDICT_WIDTH}}  {words}")
@@ -827,7 +828,7 @@ def goal_lines(phases: list[Phase]) -> list[str]:
         if p > 1:
             lines.append("")
         lines.append(f"Phase {p} -- {trim_title(p, phase.title)}")
-        lines.extend(f"  {p}.{c} {text}" for c, text in enumerate(phase.criteria, start=1))
+        lines.extend(f"  {p}.{c} {criterion_words(f'{p}.{c}', text)}" for c, text in enumerate(phase.criteria, start=1))
     return lines
 
 

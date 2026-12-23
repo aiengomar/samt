@@ -182,7 +182,7 @@ def test_the_welcome_is_one_question_one_line_and_two_rows_and_its_status_counts
     assert welcome[:4] == [samt.cli.WELCOME_TITLE, "", f"  {samt.cli.WELCOME}", ""]
     rows = [line for line in welcome if line[:2] in ("▸ ", "  ") and line[2:].split("  ", 1)[-1] in (SET_UP_ROW, NOT_NOW_HOME)]
     assert rows == [f"▸ y  {SET_UP_ROW}", f"  n  {NOT_NOW_HOME}"]
-    assert scripted.statuses[0] == "2 steps · key and goal found"
+    assert scripted.statuses[0] == "2 steps · key found: OpenRouter's, in your environment · goal found"
     assert scripted.marks[0] == ""  # the header says `not set up`
     assert not (tmp_path / PROJECT_STATE).exists()
 
@@ -193,7 +193,9 @@ def test_the_welcomes_status_says_a_fact_already_here_and_never_asks_it():
     assert status(facts, ("key", "goal", "ready")) == "3 steps, about three minutes"
     assert status(facts, ("goal", "ready")) == "2 steps · key found: OpenRouter's, stored by samt setup"
     assert status(facts, ("key", "ready")) == f"2 steps · your goal: {FINAL_RESULT}, 3 phases, kept as you wrote it"
-    assert status(facts, ("ready",)) == "1 step · key and goal found"
+    # Whose key and where, the goal beside it (found 2026-12-22: "key and
+    # goal found" hid that the key was the project's own, in its .env).
+    assert status(facts, ("ready",)) == "1 step · key found: OpenRouter's, stored by samt setup · goal found"
 
 
 def test_not_now_writes_nothing(tmp_path: Path, keyed):
@@ -446,7 +448,10 @@ def test_a_folder_with_code_is_asked_what_it_should_do_when_it_is_finished(tmp_p
 def test_with_no_model_the_description_screen_offers_to_write_the_goal_yourself(tmp_path: Path, unkeyed, no_git, monkeypatch):
     monkeypatch.setattr(samt.cli, "has_key", lambda: True)
     monkeypatch.setattr(samt.cli, "resolution", lambda *a, **k: samt.cli.Resolution(samt.cli.UNNAMED, "unnamed", "none"))
-    scripted = run(tmp_path, ["", "", "n"], window=True, home=True)
+    # The welcome; the model screen, where Enter chooses none; then the
+    # description screen, which cannot draft without a model.
+    scripted = run(tmp_path, ["", "", "", "n"], window=True, home=True)
+    assert scripted.screen_of("Which model on OpenRouter?")
     shown = scripted.screen_of(samt.cli.YOURSELF_QUESTION)
     _one_question(shown, width=False)
     assert any(line.endswith(samt.cli.YOURSELF_ROWS[0]) for line in shown)
@@ -600,13 +605,23 @@ def test_n_writes_nothing_and_c_asks_line_by_line(tmp_path: Path, keyed, no_git)
     run(tmp_path, ["", "", "n"], window=True, home=True)
     assert sorted(path.name for path in tmp_path.iterdir()) == [FINAL_RESULT]
     # c: no to the note, then today's mode question (Enter keeps balanced), the
-    # tests (Enter keeps yes), the timeout, the hooks, the drift question
-    # (Enter keeps the drift screen's yes); no state file; no snapshot.
-    scripted = run(tmp_path, ["", "", "c", "n", "", "", "", "", "", "n", "n"], window=True, home=True)
+    # tests (Enter keeps yes), the timeout, the hooks; no state file; no
+    # snapshot. The drift question is not asked again: the drift screen
+    # answered it (found 2026-12-22, asked twice in one `samt init`).
+    scripted = run(tmp_path, ["", "", "c", "n", "", "", "", "", "n", "n"], window=True, home=True)
     assert "Mode? Enter keeps balanced; or manual, balanced or automatic: " in scripted.asked
-    assert "Watch for drift? Enter is yes [Y/n] " in scripted.asked
+    assert "Watch for drift? Enter is yes [Y/n] " not in scripted.asked
     assert trust.load(tmp_path)[0].set_up and trust.load(tmp_path)[0].lanes is True
     assert not (tmp_path / PROJECT_STATE).exists()
+
+
+def test_line_by_line_keeps_the_drift_screens_no(tmp_path: Path, keyed, no_git):
+    # n at the drift screen, then c at Ready: the line-by-line setup takes
+    # that n as given and records it, asking nothing about drift.
+    own_goal(tmp_path)
+    scripted = run(tmp_path, ["", "n", "c", "n", "", "", "", "", "n", "n"], window=True, home=True)
+    assert not any("drift" in asked.lower() for asked in scripted.asked)
+    assert trust.load(tmp_path)[0].set_up and trust.load(tmp_path)[0].lanes is False
 
 
 def test_quitting_after_the_review_starts_again_at_the_last_screen(tmp_path: Path, monkeypatch, keyed, no_git):
@@ -639,7 +654,7 @@ def test_init_write_at_a_terminal_shows_the_same_screens_and_closes_with_the_fir
     out = result.output
     assert out.index(samt.cli.WELCOME_TITLE) < out.index(samt.cli.READY_QUESTION) < out.index("Next")
     assert notes.FIRST_MESSAGE in out
-    assert "2 steps · key and goal found" in out  # the status row, a line at a terminal
+    assert "2 steps · key found: OpenRouter's, in your environment · goal found" in out  # the status row, a line at a terminal
     assert out.index(samt.cli.DRIFT_QUESTION) < out.index(samt.cli.READY_QUESTION)
     assert "Run samt check to see where it stands" in out
     assert trust.load(tmp_path)[0].set_up
@@ -1271,3 +1286,90 @@ def test_init_write_on_a_new_folder_asks_the_drift_question_and_enter_turns_it_o
     assert samt.cli.DRIFT_QUESTION in result.output
     assert trust.load(tmp_path)[0].lanes is True
 
+
+
+# --- a key in this folder's .env, and no model measured on its provider ------------
+# Found 2026-12-22, a trial on a real project: the project's own GROQ_API_KEY
+# in its .env picked Groq, the welcome said "key and goal found", nothing is
+# measured on Groq, and the setup was recorded with no model, so `samt check`
+# said the folder was not set up.
+
+GROQ_IDS = ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "whisper-large-v3", "canopylabs/orpheus-v1-english")
+
+
+@pytest.fixture
+def groq_env(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv(KEY_ENV, raising=False)
+    monkeypatch.delenv(MODEL_ENV, raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    (tmp_path / ".env").write_text("GROQ_API_KEY=gsk-test-not-a-real-key\n", encoding="utf-8")
+    listing = samt.measure.Listing(frozenset(GROQ_IDS))
+    monkeypatch.setattr(samt.cli, "listing_once", lambda selection: (listing, ""))
+    samt.cli.apply_env_file(tmp_path)
+    yield tmp_path
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+
+def test_a_dotenv_key_is_asked_about_and_the_model_is_asked_where_none_resolves(groq_env: Path, no_git):
+    own_goal(groq_env)
+    facts = guide_facts(groq_env)
+    assert facts.env_key and not facts.modeled
+    assert guide_steps(facts) == ("envkey", "model", "drift", "ready")
+    assert samt.cli.welcome_status(facts, guide_steps(facts)) == "4 steps · key found: Groq's, in this folder's .env · goal found"
+
+
+def test_yes_to_the_dotenv_key_then_a_model_from_the_list_is_recorded(groq_env: Path, no_git):
+    own_goal(groq_env)
+    # The welcome; y to the .env key; 1 on the model list; drift; Ready.
+    scripted = run(groq_env, ["", "", "1", "", ""], window=True, home=True)
+    question = samt.cli.env_key_question("Groq")
+    assert question == "Use the Groq key in this folder's .env for samt?"
+    shown = scripted.screen_of(question)
+    assert "▸ y  Yes, use it for samt" in shown and "  n  No, use another key" in shown
+    model_screen = flat(scripted.screen_of("Which model on Groq?"))
+    assert "Nothing is measured on Groq yet" in model_screen
+    # The list through samt's filters: no speech or audio model (item 5).
+    assert "llama-3.3-70b-versatile" in model_screen and "whisper" not in model_screen and "orpheus" not in model_screen
+    ready = flat(scripted.screen_of(samt.cli.READY_QUESTION))
+    assert "model llama-3.3-70b-versatile, chosen here" in ready
+    consent = trust.load(groq_env)[0]
+    assert consent.set_up and consent.destination is not None
+    assert (consent.destination.provider, consent.destination.model) == ("groq", "llama-3.3-70b-versatile")
+
+
+def test_no_model_chosen_is_said_on_ready_and_nothing_is_recorded_for_it(groq_env: Path, no_git):
+    own_goal(groq_env)
+    scripted = run(groq_env, ["", "", "none", "", ""], window=True, home=True)
+    assert samt.setup.NO_MODEL_LINE in flat(scripted.screen_of(samt.cli.READY_QUESTION))
+    consent = trust.load(groq_env)[0]
+    assert consent.set_up and consent.destination is None
+
+
+def test_no_to_the_dotenv_key_asks_for_another_and_binds_the_declined_one_to_nothing(groq_env: Path, no_git):
+    own_goal(groq_env)
+    # The welcome; n to the .env key; the key screen (OpenRouter), Enter goes
+    # on without one; drift; Ready. No model screen: no key is held.
+    scripted = run(groq_env, ["", "n", "", "", ""], window=True, home=True)
+    assert scripted.screen_of("Paste your OpenRouter key")
+    assert not any(shown and shown[0].startswith("Which model") for shown in scripted.screens())
+    consent = trust.load(groq_env)[0]
+    assert consent.set_up and consent.destination is None and consent.key_digest is None
+
+
+def test_escape_at_the_model_screen_goes_back_to_the_dotenv_key(groq_env: Path, no_git):
+    own_goal(groq_env)
+    scripted = run(groq_env, ["", "", None, "", "2", "", ""], window=True, home=True)
+    titles = [shown[0] for shown in scripted.screens() if shown]
+    question = samt.cli.env_key_question("Groq")
+    assert [title for title in titles if title in (question, "Which model on Groq?")] == [question, "Which model on Groq?", question, "Which model on Groq?"]
+    assert trust.load(groq_env)[0].destination.model == "openai/gpt-oss-120b"
+
+
+def test_no_then_escape_then_yes_to_the_dotenv_key_still_asks_the_model(groq_env: Path, no_git):
+    own_goal(groq_env)
+    # The welcome; n; Escape at the key screen; y; 1 on the model list; drift; Ready.
+    scripted = run(groq_env, ["", "n", None, "", "1", "", ""], window=True, home=True)
+    titles = [shown[0] for shown in scripted.screens() if shown]
+    assert "Paste your OpenRouter key" in titles and "Which model on Groq?" in titles
+    consent = trust.load(groq_env)[0]
+    assert (consent.destination.provider, consent.destination.model) == ("groq", "llama-3.3-70b-versatile")

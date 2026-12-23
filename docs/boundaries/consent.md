@@ -51,8 +51,20 @@ another amount. A yes records Automatic with it as the daily limit, said
 on the last screen's `budget` line and its status row; `n` leaves that
 screen and what it records as they were. Where automatic work goes: the measured default on the
 provider the key is for, said and not asked, the key in use bound to it.
-`c` asks the questions below line by line, each with that screen's answer
-as its default; `n` records nothing. The probe is not offered on this
+Where a key is held and no model resolves -- nothing measured on its
+provider, none chosen, no `SAMT_MODEL` -- a screen asks the model before
+the goal's, whose draft needs one (`cli._guide_model`: the models
+measured here, else the provider's list through `setup.candidates`), and
+the last screen's `model` line says the choice or `NONE CHOSEN`; until
+2026-12-22 the guide recorded such a setup with no model, and `samt
+check` then said the folder was not set up. A key found only in this
+folder's `.env`, which picked the provider on its own, is asked about
+first (`cli._guide_env_key`: `Use the Groq key in this folder's .env for
+samt?`, since 2026-12-22): it is often the project's own key. Yes uses
+it; no opens the key screen, and the declined key is bound to nothing
+recorded. `c` asks the questions below line by line, each with that
+screen's answer as its default, the drift question excepted: the drift
+screen answered it (since 2026-12-22); `n` records nothing. The probe is not offered on this
 first run: it stays in `samt setup` on a folder set up and in `samt
 doctor`. `trust.Consent`'s own defaults stay Manual: a folder never set up
 still runs and spends nothing in CI. On a folder set up, and whenever a
@@ -68,7 +80,10 @@ hook is an automatic check, and the screen says so under its mark; the
 question names the coding agents found here, `hooks.question_words` over
 `hooks.detect`, or says how to add a stop hook later when none is). Each
 is a progress mark and a title (`setup.mark`: `3 of 5  How much samt does
-on its own`), a follow-up keeping its question's number. Two more are
+on its own`); a follow-up -- the key after the provider, the timeout
+after the tests -- is titled under its question with no number of its own
+(`setup.follow`, since 2026-12-22: `4 of 5` said twice read as a count
+gone wrong). Two more are
 asked only where they apply, each titled `one more:` (`setup.one_more`):
 a daily spend limit (required for Automatic), and — on a provider whose
 row sends no price with its responses — the price: what the selected
@@ -105,7 +120,10 @@ counts behind it -- runs, failed replies, the bar, whether it ranks -- are
 *pick from all <provider> models* opens the provider's list through
 Samt's hard filters (`setup.candidates`: on OpenRouter only ids served
 with `tool_choice` and no variant suffix, cheapest first at Samt's own
-mix; elsewhere by name), twenty a screen, every entry labelled not
+mix; elsewhere by name, less the ids a row names as no chat model --
+`Provider.not_chat`, on Groq `whisper`, `orpheus`, `tts`, `prompt-guard`,
+`llama-guard` and `safeguard`, since 2026-12-22; such a model is still
+typeable by name), twenty a screen, every entry labelled not
 measured; *type a model name* asks for one. An id typed at the question,
 `list` and `none` are still read, unadvertised; `none` leaves it unset
 (`setup.NO_MODEL_CHOSEN`); end of input keeps what Samt would use; a

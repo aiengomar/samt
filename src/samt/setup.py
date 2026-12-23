@@ -202,9 +202,17 @@ def tests_words(commands: Sequence[str]) -> list[str]:
 
 def mark(number: int, title: str) -> str:
     """A question's title with its progress mark: `3 of 5  How much samt
-    does on its own`. A follow-up (the key, the timeout) keeps its
-    question's number, so the mark stays honest."""
+    does on its own`. A follow-up (the key, the timeout) has no mark of its
+    own (`follow`): each mark is said once."""
     return f"{number} of {QUESTIONS}  {title}"
+
+
+def follow(title: str) -> str:
+    """A follow-up's title (the key after the provider, the timeout after
+    the tests), under its question's title, without a number: until
+    2026-12-22 it repeated the mark, and `4 of 5` said twice read as a
+    count gone wrong (a trial on a real project)."""
+    return f"{' ' * len(mark(1, ''))}{title}"
 
 
 def one_more(title: str) -> str:
@@ -979,15 +987,16 @@ def candidates(listing: "Listing | None", provider: Provider) -> tuple[Candidate
     `:nitro`, `:batch` are routing hints, and batch is not chat; a variant
     stays typeable through `SAMT_MODEL`), ordered by price at Samt's own
     mix, input weighted ten to one over output (what a plain call spends).
-    Every other row's list carries no capabilities and no price: nothing is
-    filtered, the order is by name."""
+    Every other row's list carries no capabilities and no price: the order
+    is by name, and only the ids the row names as no chat model
+    (`Provider.not_chat`) are left out."""
     if listing is None:
         return ()
     found: list[Candidate] = []
     if listing.tools is None:
-        return tuple(Candidate(each) for each in sorted(listing.ids))
+        return tuple(Candidate(each) for each in sorted(listing.ids) if not provider.hides(each))
     for each in sorted(listing.ids):
-        if ":" in each or not listing.shows(each):
+        if ":" in each or not listing.shows(each) or provider.hides(each):
             continue
         prices = (listing.prices or {}).get(each)
         found.append(Candidate(each, f"${_usd(prices[0])} in / ${_usd(prices[1])} out" if prices else ""))
@@ -1012,7 +1021,7 @@ another vendor would mislead (an OpenAI id on Anthropic's list, found
 2026-10-21): there, no example."""
 
 
-def ask_model(ask: Callable[[str], str], say: Callable[[str], None], offer: Offer) -> str | None:
+def ask_model(ask: Callable[[str], str], say: Callable[[str], None], offer: Offer, *, titled: bool = True) -> str | None:
     """The model question, at a terminal, the second of setup's five: one
     numbered row per measured model with one plain sentence
     (`measure.short_words`; the counts are the doctor's), then two rows of
@@ -1024,11 +1033,13 @@ def ask_model(ask: Callable[[str], str], say: Callable[[str], None], offer: Offe
     beyond the rows is asked again, never taken as an id. With nothing to
     keep and nothing measured, the list opens at once. Returns the model,
     or None for unset. Until 2026-10-12 the rows carried the counts and
-    choosing one's own model hid in the prompt line: dense for a beginner."""
+    choosing one's own model hid in the prompt line: dense for a beginner.
+    `titled` False: the guide's model screen, whose title is its own."""
     provider = offer.provider
     default = offer.recorded or offer.measured
     rows = offer.measured_rows
-    say(mark(2, f"Which model on {provider.label}"))
+    if titled:
+        say(mark(2, f"Which model on {provider.label}"))
     if offer.recorded:
         say(wrap(f"chosen at samt setup{offer.recorded_when}: {offer.recorded}", indent="    "))
     if default is None and not rows:
@@ -1278,7 +1289,7 @@ LOCAL_ADDRESS = "http://localhost:11434/v1"
 def ask_address(ask: Callable[[str], str], say: Callable[[str], None], default: str) -> str:
     """The local row's question in place of a key: the server's address,
     `http://` or `https://`, sealed with where automatic work goes."""
-    say(mark(1, "Key"))
+    say(follow("Key"))
     say("  None needed for a server you run; samt needs its address instead.")
     while True:
         answer = _read_or_end(ask, f"Server address? Enter keeps {default}: ").strip()
@@ -1361,11 +1372,11 @@ def ask_key(
     `again` types one whatever is there (the list refused the key). Returns
     `environment`, `kept`, `stored` or `none`."""
     if state.environment and not again:
-        say(mark(1, "Key"))
+        say(follow("Key"))
         say(wrap(f"{state.environment}; it is used before anything stored, so this is not asked."))
         return "environment"
     if state.stored and not again:
-        say(mark(1, "Key"))
+        say(follow("Key"))
         say(wrap(f"One is stored for {state.label} in {state.stored}."))
         prompt = "Keep it? Enter keeps it; `new` types another: "
         while True:
@@ -1376,7 +1387,7 @@ def ask_key(
                 break
             say("  Enter keeps it; `new` types another")
     else:
-        say(mark(1, "Key"))
+        say(follow("Key"))
         say(wrap(f"Your {state.label} API key, kept outside this project and out of git."))
         say("  Nothing shows as you type it.")
     while True:
@@ -1567,7 +1578,7 @@ def _ask_timeout(ask, say, current: float | None) -> float | None:
     default; a number of seconds, 1 or above, is asked again until it is.
     Returns None for "the default", never the default's number, so an entry
     that kept it stays as it was written."""
-    say(mark(4, "How long each test command may take"))
+    say(follow("How long each test command may take"))
     say("  Seconds before samt gives up on a test command and reports it as not")
     say("  finished. A slow suite needs more; --timeout on one run overrides it.")
     if current is None:
@@ -1704,7 +1715,18 @@ class ReadyFacts:
     """The answer to the guide's `Watch for drift?` screen: its line when
     yes, and `Consent.lanes` recorded with the setup either way."""
 
+    model: str | None = None
+    """The model chosen at the guide's model screen, recorded with the setup."""
 
+    model_asked: bool = False
+    """The guide's model screen was shown (no model resolved): the `model`
+    line says the choice, or that none is chosen."""
+
+
+
+
+NO_MODEL_LINE = "NONE CHOSEN: samt check refuses until samt setup chooses one"
+"""The ready screen's `model` line where the model screen left none."""
 
 
 def ready_lines(facts: ReadyFacts) -> tuple[tuple[str, str], ...]:
@@ -1724,6 +1746,8 @@ def ready_lines(facts: ReadyFacts) -> tuple[tuple[str, str], ...]:
         lines.append((facts.note, f"add a note for {facts.note_agent}"))
     elif facts.note_asked:
         lines.append(("note", "asks which coding agent, as it runs"))
+    if facts.model_asked:
+        lines.append(("model", f"{facts.model}, chosen here" if facts.model else NO_MODEL_LINE))
     lines.append(("hooks", _ready_hooks(facts)))
     if facts.commands:
         count = len(facts.commands)

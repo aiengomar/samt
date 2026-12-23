@@ -62,6 +62,7 @@ from samt.models import (
     OffLane,
     Snapshot,
     argv_paths,
+    criterion_words,
     guard,
     named_paths,
     placeholder,
@@ -593,10 +594,34 @@ def file_words(each: OffLane) -> str:
     return each.path if each.kind == "changed" else f"{each.path} ({each.kind})"
 
 
+def lost_count(view: LaneView) -> int:
+    """How many of the files counted are tests gone or with fewer test
+    functions: counted anywhere, in the lane too (a lane licenses a change,
+    never a loss), so never called files changed *off* the lane."""
+    return sum(1 for each in view.tests if each.kind in ("gone", "lost"))
+
+
+def counted_words(view: LaneView) -> str:
+    """`4 files changed off the lane`, `1 test file lost tests`, or `1 test
+    file lost tests, 2 other files changed off the lane`: the angle in
+    words, the test losses apart. Found 2026-12-22: after `w` widened the
+    lane to a file that lost tests, `samt lane` said `1 file changed off the
+    lane` of a file inside it."""
+    lost = lost_count(view)
+    rest = view.angle - lost
+    if not lost:
+        return f"{screen.plural(view.angle, 'file')} changed off the lane"
+    words = f"{screen.plural(lost, 'test file')} lost tests"
+    if rest:
+        words += f", {screen.plural(rest, 'other file')} changed off the lane"
+    return words
+
+
 def count_line(view: LaneView) -> str:
     """`lane 2.1: 4 files changed off the lane since 2026-12-21 14:02 (the
-    limit is 3)`: the angle with its unit, never a bare number."""
-    head = f"lane {key_of(view)}: {screen.plural(view.angle, 'file')} changed off the lane since {screen.moment(view.since)}"
+    limit is 3)`: the angle with its unit, never a bare number, the tests
+    that lost test functions said apart (`counted_words`)."""
+    head = f"lane {key_of(view)}: {counted_words(view)} since {screen.moment(view.since)}"
     limit = f"the limit is {view.limit}"
     if view.alert == "test" and view.angle < view.limit:
         limit += "; a lost test alerts at once"
@@ -626,7 +651,7 @@ def screen_lines(view: LaneView) -> list[str]:
     the lane under its measure, what only grew, the owner's decisions."""
     lines = [
         count_line(view),
-        f"  goal line: {key_of(view)} {view.goal_line}",
+        f"  goal line: {key_of(view)} {criterion_words(key_of(view), view.goal_line)}",
         f"  lane: {instructions.files_words(view.files)}",
         f"  opened {screen.moment(view.since)}, " + ("when you approved a samt next instruction" if view.origin == "next" else "by samt lane"),
     ]
@@ -656,7 +681,13 @@ def decision_words(decision: LaneDecision) -> str:
 
 
 def status_line(view: LaneView) -> str:
-    """One short line for a status line: `lane 2.1: 1 file off; limit 3`."""
+    """One short line for a status line: `lane 2.1: 1 file off; limit 3`,
+    `lane 2.1: 1 test file lost tests; limit 3`."""
+    lost = lost_count(view)
+    if lost:
+        rest = view.angle - lost
+        more = f", {screen.plural(rest, 'other file')} off" if rest else ""
+        return f"lane {key_of(view)}: {screen.plural(lost, 'test file')} lost tests{more}; limit {view.limit}"
     return f"lane {key_of(view)}: {screen.plural(view.angle, 'file')} off; limit {view.limit}"
 
 

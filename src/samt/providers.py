@@ -116,6 +116,17 @@ class Provider:
     note: str
     """What the user is told about this row, in one sentence or two."""
     wire: Wire = "chat"
+    not_chat: tuple[str, ...] = ()
+    """Pieces of a model id that name a model samt cannot use on this row
+    -- speech to text, text to speech, a safety classifier -- on a list that
+    says nothing of what each model does (Groq's, found 2026-12-22: whisper,
+    orpheus, prompt-guard and safeguard were offered). Matched without case;
+    such a model is not offered, and stays typeable by name."""
+
+    def hides(self, model: str) -> bool:
+        """Is `model` one this row's list should not offer (`not_chat`)?"""
+        folded = model.casefold()
+        return any(piece in folded for piece in self.not_chat)
 
 
 _NONE: Mapping[str, Any] = MappingProxyType({})
@@ -225,6 +236,7 @@ PROVIDERS: Mapping[str, Provider] = MappingProxyType(
             priced=False,
             extra_body=_NONE,
             note="strict is documented as not supported, so the flag is ignored",
+            not_chat=("whisper", "orpheus", "tts", "prompt-guard", "llama-guard", "safeguard"),
         ),
         "local": Provider(
             name="local",

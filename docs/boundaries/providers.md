@@ -41,3 +41,17 @@ CLAUDE.md keeps the bullet's first clause and points here.
   without one automatic paid work there is refused before the call; a
   typed run goes. Never a price table of Samt's own: it would drift, and a
   wrong number under a hard limit is worse than none.
+- **A row may name the models its list offers that samt cannot use**
+  (`Provider.not_chat`, since 2026-12-22): pieces of an id, matched
+  without case, for a list that says nothing of what each model does --
+  on Groq `whisper`, `orpheus`, `tts`, `prompt-guard`, `llama-guard` and
+  `safeguard` (speech, text to speech, safety classifiers). Such a model is
+  not offered by setup's list (`setup.candidates`) and stays typeable by
+  name; nothing else reads the column.
+- **A reply the provider refused as the wrong shape is one line**
+  (`proposer.WRONG_SHAPE`, `wrong_shape`, since 2026-12-22): a 400 whose
+  words say the provider checked the model's tool call against the schema
+  and refused it (Groq's `Tool call validation failed`, seen live with
+  `openai/gpt-oss-120b`) says which model replied in the wrong shape and
+  names the measured default on the row, or that nothing is measured
+  there, in place of the provider's page of schema errors.

@@ -18,7 +18,9 @@ limit, and offers three choices. Built 2026-12-21. Its rules:
   setup`'s from the key screen) asks the same question as a screen of its
   own just before *Ready* (`cli._guide_drift`): rows `y` and `n`, one
   press in the window, the mark on `y`; the answer is recorded only with
-  the setup, so `n` at *Ready* records nothing. `--lanes`
+  the setup, so `n` at *Ready* records nothing; *Ready*'s `c` (line by
+  line) takes that answer as given and does not ask it again (found
+  2026-12-22: asked twice in one `samt init`). `--lanes`
   and `--no-lanes` off a terminal; the answer is `trust.Consent.lanes`,
   None for an entry never asked, which is off, and left out of the
   fingerprint while None, as the timeout is. A project that never answered
@@ -52,6 +54,12 @@ limit, and offers three choices. Built 2026-12-21. Its rules:
   never off a lane; FINAL_RESULT.md is, unless the lane names it. A file
   the walk did not list because it was cut short is not called removed
   while it is on disk.
+- **The goal line is printed as the report prints it**
+  (`models.criterion_words`, since 2026-12-22): markdown's emphasis stars
+  off outside backticks, and a leading number that is the criterion's own
+  key dropped -- `4.1 **4.1** Wire...` read twice -- in `samt lane`, the
+  instruction `b` builds and every `samt next` template. The lane stores
+  the goal's words as written, and its version digest is theirs.
 - **The angle is a count, never a verdict.** The number of files off the
   lane, always printed with its unit and its three counts, never a bare
   number, a weight, a degree or a percentage. It sits on no claim and in no
@@ -67,7 +75,10 @@ limit, and offers three choices. Built 2026-12-21. Its rules:
   the lane counts toward the limit like any file.
 - **The alert is the owner's, never the agent's.** On `samt check`'s
   stderr, after the result section (`cli.lane_alert`: `samt: lane 2.1: 4
-  files changed off the lane since ...`, the files -- tests, then guards,
+  files changed off the lane since ...`; a test file gone or with fewer
+  test functions is said apart, since it counts in the lane too --
+  `lane 2.1: 1 test file lost tests, 2 other files changed off the lane`,
+  `lane.counted_words`, since 2026-12-22 -- then the files -- tests, then guards,
   then the rest, six named -- and the choices), never on stdout beside the
   report; on `samt lane`. Never in the stop hook's answer, the pre-commit's
   output, an MCP result (the pipeline never sets `Report.lane`, so MCP's

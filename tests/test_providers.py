@@ -357,3 +357,29 @@ def test_recorded_is_exactly_the_probe_fixtures_on_disk():
     on_disk = {path.stem for path in FIXTURES.glob("*.json")} if FIXTURES.is_dir() else set()
     assert RECORDED == frozenset(on_disk)
     assert RECORDED <= set(PROVIDERS)
+
+
+def test_groqs_list_hides_the_models_samt_cannot_use():
+    # Found 2026-12-22: Groq's list, which says nothing of what each model
+    # does, offered speech, text-to-speech and safety models at setup.
+    from samt.measure import Listing
+    from samt.setup import candidates
+
+    groq = PROVIDERS["groq"]
+    ids = (
+        "whisper-large-v3",
+        "whisper-large-v3-turbo",
+        "canopylabs/orpheus-v1-english",
+        "playai-tts",
+        "meta-llama/llama-prompt-guard-2-86m",
+        "meta-llama/llama-guard-4-12b",
+        "openai/gpt-oss-safeguard-20b",
+        "llama-3.3-70b-versatile",
+        "openai/gpt-oss-120b",
+        "qwen/qwen3-32b",
+    )
+    offered = [each.model for each in candidates(Listing(frozenset(ids)), groq)]
+    assert offered == ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "qwen/qwen3-32b"]
+    assert groq.hides("Whisper-Large-V3") and not groq.hides("openai/gpt-oss-120b")
+    # Every other row hides nothing by name.
+    assert all(not row.not_chat for name, row in PROVIDERS.items() if name != "groq")

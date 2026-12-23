@@ -251,11 +251,11 @@ def test_the_wizard_asks_the_five_questions_in_the_order_the_opening_promises(tt
     out = result.stdout
     assert out.startswith(samt_setup.OPENING.render() + "\n")
     titles = [
-        "1 of 5  Key",
+        "        Key",
         "2 of 5  Which model on OpenRouter",
         "3 of 5  How much samt does on its own",
         "4 of 5  Your tests",
-        "4 of 5  How long each test command may take",
+        "        How long each test command may take",
         "5 of 5  Automatic checks",
         "Watch for drift? Enter is yes [Y/n]",
         "one more: The daily budget",
@@ -1254,7 +1254,7 @@ def test_the_local_row_asks_its_address_in_place_of_a_key():
     assert ask_address(asked.ask, asked.say, "http://localhost:11434/v1") == "http://localhost:11434/v1"
     assert asked.prompts == ["Server address? Enter keeps http://localhost:11434/v1: "]
     assert ask_address(asked.ask, asked.say, "http://localhost:11434/v1") == "http://10.0.0.5:8000/v1"
-    assert asked.said == ["1 of 5  Key", "  None needed for a server you run; samt needs its address instead."] * 2 + [
+    assert asked.said == ["        Key", "  None needed for a server you run; samt needs its address instead."] * 2 + [
         "  an address starting with http:// or https://"
     ]
 
@@ -1278,7 +1278,7 @@ def test_the_key_question_says_the_environments_key_and_asks_nothing():
     said = Scripted()
     state = KeyState("OPENROUTER_API_KEY", "OpenRouter", environment="OPENROUTER_API_KEY from /shop/.env", stored="the test store")
     assert ask_key(said.ask, said.say, no_secret, state, keep) == "environment"
-    assert said.said[0] == "1 of 5  Key" and len(said.said) == 2
+    assert said.said[0] == "        Key" and len(said.said) == 2
     assert flat(said.said[1]) == "OPENROUTER_API_KEY from /shop/.env; it is used before anything stored, so this is not asked."
     assert said.prompts == [] and kept == []
 
@@ -1289,7 +1289,7 @@ def test_a_stored_key_is_kept_on_enter_and_new_types_another():
     said = Scripted("")
     assert ask_key(said.ask, said.say, no_secret, state, keep) == "kept"
     assert said.prompts == ["Keep it? Enter keeps it; `new` types another: "]
-    assert said.said == ["1 of 5  Key", "  One is stored for OpenRouter in Windows Credential Manager."]
+    assert said.said == ["        Key", "  One is stored for OpenRouter in Windows Credential Manager."]
     said = Scripted("what", "new")
     assert ask_key(said.ask, said.say, lambda prompt: "sk-new", state, keep) == "stored" and kept == ["sk-new"]
     assert said.said[2] == "  Enter keeps it; `new` types another"
@@ -1312,7 +1312,7 @@ def test_a_key_is_typed_hidden_stripped_checked_and_stored_at_once_with_the_hone
     assert prompts == ["OpenRouter API key? Enter skips: "] * 3
     assert kept == [SENTINEL]
     assert said.said[:5] == [
-        "1 of 5  Key",
+        "        Key",
         "  Your OpenRouter API key, kept outside this project and out of git.",
         "  Nothing shows as you type it.",
         f"  {samt_setup.BAD_KEY}",
@@ -1405,7 +1405,7 @@ def test_setup_at_a_terminal_asks_the_provider_and_the_key_first_and_stores_it(t
     # The environment's key is used before anything stored, and nothing is asked.
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-shell")
     result = runner.invoke(setup_app, [str(root), *BALANCED], input="\n\n")
-    assert "1 of 5 Key OPENROUTER_API_KEY from the environment; it is used before anything stored, so this is not asked." in flat(result.stdout)
+    assert "Key OPENROUTER_API_KEY from the environment; it is used before anything stored, so this is not asked." in flat(result.stdout)
 
 
 def test_the_provider_question_defaults_to_the_stored_keys_row_over_an_exported_key(tty, real_questions, tmp_path, monkeypatch):

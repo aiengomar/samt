@@ -4227,6 +4227,15 @@ class GuideFacts:
     priced: bool = False
     """The provider a call would go to sends a price with its responses
     (OpenRouter's row): only then does the guide ask the budget (S1)."""
+    env_key: bool = False
+    """The key held is in this folder's `.env` and picked the provider on
+    its own (the one key there): often the project's own key, not one meant
+    for samt, so the guide asks before using it (`_guide_env_key`)."""
+    modeled: bool = True
+    """A model resolves for the provider a call would go to: the one chosen,
+    `SAMT_MODEL`, or the measured default. Without one the guide asks
+    (`_guide_model`); until 2026-12-22 it recorded the setup with no model,
+    and `samt check` then said the folder was not set up."""
 
 
 def guide_facts(root: Path) -> GuideFacts:
@@ -4236,6 +4245,8 @@ def guide_facts(root: Path) -> GuideFacts:
     selection = selected(root)
     keyed = has_key()
     words = ""
+    env_key = False
+    modeled = True
     if keyed:
         if selection.provider.key_env is None:
             words = "none needed for a server you run"
@@ -4245,6 +4256,13 @@ def guide_facts(root: Path) -> GuideFacts:
                 found.source, "in your environment"
             )
             words = f"{selection.provider.label}'s, {where}"
+            env_key = found.source == "env_file" and selection.source.startswith("the one key exported")
+        try:
+            # No list read here: the guide's facts are free. The model
+            # screen reads the list when it opens.
+            modeled = resolution(None, root, listing=False).model != UNNAMED
+        except Exception:
+            modeled = True
     path = Path(root) / FINAL_RESULT
     goal: Literal["missing", "scaffold", "own"] = "missing"
     phases = 0
@@ -4262,6 +4280,8 @@ def guide_facts(root: Path) -> GuideFacts:
         phases=phases,
         set_up=load_trust(root)[0].set_up,
         priced=_priced_now(root, selection),
+        env_key=env_key,
+        modeled=modeled,
     )
 
 
@@ -4284,10 +4304,17 @@ def guide_steps(facts: GuideFacts) -> tuple[str, ...]:
     (S1, item 3 of the plan) before it where the provider
     sends a price, since elsewhere the guide asks no price, and only while a
     key is held: without one nothing can spend (the plan, step
-    6). A key typed at the key screen adds it then (`_guide`)."""
+    6). A key typed at the key screen adds it then (`_guide`). A key found
+    only in this folder's `.env` is asked about first (`envkey`), and where
+    a key is held and no model resolves, the model is asked (`model`),
+    before the goal, whose draft needs one (found 2026-12-22)."""
     steps = []
     if not facts.keyed:
         steps.append("key")
+    elif facts.env_key and not facts.set_up:
+        steps.append("envkey")
+    if facts.keyed and not facts.modeled:
+        steps.append("model")
     if facts.goal != "own":
         steps.append("goal")
     if not facts.set_up:
@@ -4306,7 +4333,9 @@ def welcome_status(facts: GuideFacts, steps: Sequence[str]) -> str:
     key = "key" not in steps
     goal = "goal" not in steps
     if key and goal:
-        return f"{steps_words} · key and goal found"
+        # Whose key and where, as when the goal is still to come: "key and
+        # goal found" hid a project's own key in its .env (found 2026-12-22).
+        return f"{steps_words} · key found: {facts.key_words} · goal found"
     if key:
         return f"{steps_words} · key found: {facts.key_words}"
     if goal:
@@ -4315,12 +4344,16 @@ def welcome_status(facts: GuideFacts, steps: Sequence[str]) -> str:
     return f"{steps_words}, about {spelled} minute{'s' if count != 1 else ''}"
 
 
-def key_plain(provider: providers.Provider, *, stored: str | None, refused: bool = False) -> str:
+def key_plain(provider: providers.Provider, *, stored: str | None, refused: bool = False, shadowed: bool = False) -> str:
     """The key screen's one plain line (screen G2): where to get a key, and
     that Enter goes on without one; that the provider refused the one typed;
-    or that one is stored already. Wrapped at 80 columns like every plain
-    line (`guide_screen`)."""
+    or that one is stored already; or, after a no to this folder's `.env`
+    key, that the `.env` one is still read first for its own provider
+    (`shadowed`). Wrapped at 80 columns like every plain line
+    (`guide_screen`)."""
     label = provider.label
+    if shadowed:
+        return f"{provider.key_env} in this folder's {ENV_FILE} is read before a key stored here: take it out of {ENV_FILE} to use another, or press o for another provider."
     if refused:
         return f"{label} refused that key. Paste it again, or another."
     if stored:
@@ -4423,6 +4456,15 @@ class Guided:
     lanes: bool = True
     """The answer at the drift screen, Enter's yes until it is answered:
     recorded with the setup as `Consent.lanes`."""
+    model: str | None = None
+    """The model chosen at the model screen, where none resolved: the
+    draft uses it, and *Ready* records it with the setup."""
+    model_asked: bool = False
+    """The model screen was shown: *Ready* then says the model, or that
+    none is chosen."""
+    declined: bool = False
+    """No at the `.env` key's screen: that key is not bound to anything
+    recorded here, even should the key screen go on without another."""
 
     def told(self, talk: "Talk") -> None:
         """What was said of the screen before, on the status row for a
@@ -4483,8 +4525,25 @@ def _guide(root: Path, talk: Talk, *, start: str, home: bool) -> None:
             went = "next" if _guide_key(root, talk, mark, guided) else "back"
             if went == "next":
                 # The steps after the key follow what it left: the budget
-                # only once a key is held (`guide_steps`).
-                steps = steps[: at + 1] + tuple(s for s in guide_steps(guide_facts(root)) if s != "key")
+                # only once a key is held, the model where none resolves
+                # (`guide_steps`). A `.env` key declined and no other
+                # typed is no key at all here.
+                now = guide_facts(root)
+                if guided.declined and now.env_key:
+                    now = replace(now, keyed=False, env_key=False)
+                steps = steps[: at + 1] + tuple(s for s in guide_steps(now) if s not in ("key", "envkey"))
+        elif step == "envkey":
+            went = _guide_env_key(root, talk, mark, guided)
+            if went == "key":
+                # No: the key screen next, and what follows it from there.
+                steps = steps[: at + 1] + ("key",) + tuple(s for s in steps[at + 1 :] if s not in ("key", "model"))
+                went = "next"
+            elif went == "next":
+                # Yes, perhaps after a no and Escape back from the key
+                # screen: the steps after it follow from this key again.
+                steps = steps[: at + 1] + tuple(s for s in guide_steps(guide_facts(root)) if s not in ("key", "envkey"))
+        elif step == "model":
+            went = _guide_model(root, talk, mark, guided)
         elif step == "goal":
             went = _guide_goal(root, talk, guided, mark)
         elif step == "budget":
@@ -4541,7 +4600,12 @@ def _guide_key(root: Path, talk: Talk, mark: str, guided: Guided) -> bool:
             KEY_KEYS if held else NO_KEY_KEYS,
             mark,
             f"Paste your {provider.label} key",
-            key_plain(provider, stored=held.where if held else None, refused=refused),
+            key_plain(
+                provider,
+                stored=held.where if held else None,
+                refused=refused,
+                shadowed=guided.declined and credential(selection).source == "env_file",
+            ),
             status=f"Nothing shows as you type · Enter stores it in {store_words()}",
         )
         try:
@@ -4598,6 +4662,115 @@ def _guide_key(root: Path, talk: Talk, mark: str, guided: Guided) -> bool:
         # At a terminal no status row follows: the line is said here.
         talk.say(f"{screen.INDENT}{guided.said}")
     return True
+
+
+ENV_KEY_ROWS = ("Yes, use it for samt", "No, use another key")
+ENV_KEY_LETTERS = ("y", "n")
+ENV_KEY_KEYS = "↑↓ enter choose  esc back"
+ENV_KEY_STATUS = "Nothing is sent yet"
+"""The `.env` key's screen (decided 2026-12-22): a key samt found in this
+folder's `.env`, which is often the project's own, is used only on a yes."""
+
+
+def env_key_question(label: str) -> str:
+    return f"Use the {label} key in this folder's {ENV_FILE} for samt?"
+
+
+def env_key_plain(name: str, label: str) -> str:
+    return (
+        f"{name} is in {ENV_FILE} here, which is often the project's own key. Yes sends samt's model calls "
+        f"to {label} with it, each priced before it is sent; No asks for another key."
+    )
+
+
+def _guide_env_key(root: Path, talk: Talk, mark: str, guided: Guided) -> str:
+    """The `.env` key's screen: `next` on yes, the provider then chosen as
+    the key screen chooses it; `key` on no, the key screen next, on
+    OpenRouter (`o` there picks another), and the declined key bound to
+    nothing recorded (`Guided.declined`); `back` on Escape."""
+    pick(None)
+    selection = selected(root)
+    provider = selection.provider
+    guide_screen(
+        talk,
+        ENV_KEY_KEYS,
+        mark,
+        env_key_question(provider.label),
+        env_key_plain(provider.key_env or "", provider.label),
+        status=ENV_KEY_STATUS,
+    )
+    guided.told(talk)
+    try:
+        answer = ENV_KEY_LETTERS[talk.choose(GUIDE_CHOICE, ENV_KEY_ROWS, 0, ENV_KEY_LETTERS)]
+    except EOFError as exc:
+        _back(exc)
+        return "back"
+    if answer == "y":
+        guided.declined = False
+        pick(providers.Chosen(provider.name, selection.base_url or provider.base_url or ""))
+        return "next"
+    guided.declined = True
+    default = providers.PROVIDERS[providers.DEFAULT]
+    pick(providers.Chosen(default.name, default.base_url or ""))
+    return "key"
+
+
+MODEL_KEYS = "enter choose  esc back"
+MODEL_STATUS = "Free: reading the list calls no model"
+
+
+class _GuideBack(Exception):
+    """Escape at a question the model screen asks in setup's words: back
+    one screen, never read as an answer."""
+
+
+def model_plain(label: str, measured: bool) -> str:
+    """The model screen's one plain line."""
+    if measured:
+        return f"No model is chosen for this folder on {label}. Pick one; measured means samt was run on it on the sample projects."
+    return (
+        f"Nothing is measured on {label} yet, so samt has no default model there. "
+        f"Pick one from {label}'s list; `samt measure` measures it later."
+    )
+
+
+def _guide_model(root: Path, talk: Talk, mark: str, guided: Guided) -> str:
+    """The model screen, where a key is held and no model resolves (found
+    2026-12-22: a Groq key, nothing measured on Groq, and the setup recorded
+    with no model): setup's model question in the guide's shape -- the
+    models measured here if any, else the provider's list through samt's
+    filters. `next` with the choice in `guided.model` (None: none chosen,
+    said on *Ready*), `back` on Escape. Reading the list calls no model."""
+    selection = selected(root)
+    consent, _ = load_trust(root)
+    found = resolution(None, root)
+    offer = model_offer(found, consent, selection, root)
+    label = selection.provider.label
+    guided.model_asked = True
+    guide_screen(talk, MODEL_KEYS, mark, f"Which model on {label}?", model_plain(label, bool(offer.measured_rows)), status=MODEL_STATUS)
+    guided.told(talk)
+
+    def asking(prompt: str) -> str:
+        try:
+            return talk.ask(prompt)
+        except screen.Cancelled:
+            raise _GuideBack from None
+
+    try:
+        if offer.measured_rows:
+            chosen = setup_module.ask_model(asking, talk.say, offer, titled=False)
+        else:
+            chosen = setup_module._pick(asking, talk.say, offer)
+    except _GuideBack:
+        return "back"
+    guided.model = chosen
+    guided.said = f"Model {chosen} on {label}" if chosen else NO_MODEL_SAID
+    if talk.page is None:
+        talk.say(f"{screen.INDENT}{guided.said}")
+    return "next"
+
+
+NO_MODEL_SAID = "No model chosen: samt check needs one, and samt setup chooses it"
 
 
 def _key_line(root: Path, selection: Selection, where: str | None) -> str:
@@ -4697,7 +4870,8 @@ def _guide_goal(root: Path, talk: Talk, guided: Guided, mark: str) -> str:
         else:
             tests = NO_TEST_NEXT
         consent, _ = load_trust(root)
-        found = resolution(None, root)
+        # The model chosen at the model screen, where none resolved.
+        found = resolution(guided.model, root)
         selection = selected(root)
         model = found.model
         ready = model != UNNAMED and has_key()
@@ -5224,7 +5398,7 @@ def _guide_ready(root: Path, talk: Talk, mark: str, guided: Guided, *, home: boo
     """Screen G4: `done` once Enter (or `c`, line by line) did it, `none`
     after `n`, which writes nothing, `back` on Escape."""
     facts, _ = _ready_facts(root)
-    facts = replace(facts, budget=guided.budget, lanes=guided.lanes)
+    facts = replace(facts, budget=guided.budget, lanes=guided.lanes, model=guided.model, model_asked=guided.model_asked)
     status = READY_STATUS if guided.budget is None else ready_budget_status(guided.budget)
     guide_screen(talk, READY_KEYS, mark, READY_QUESTION, status=status)
     guided.told(talk)
@@ -5239,7 +5413,7 @@ def _guide_ready(root: Path, talk: Talk, mark: str, guided: Guided, *, home: boo
         if not home:
             talk.say(f"{screen.INDENT}{NOT_NOW_SAID}")
         return "none"
-    done = _guide_do(root, talk, facts, line_by_line=answer == "c", mark=mark)
+    done = _guide_do(root, talk, facts, line_by_line=answer == "c", mark=mark, declined=guided.declined)
     if done and not home:
         talk.lines(screen.Section("Next", next_rows(root)).lines())
     return "done"
@@ -5250,7 +5424,9 @@ def ready_budget_status(usd: float) -> str:
     return f"Spends up to ${usd:.2f} a day on its own; past it, asks"
 
 
-def _guide_consent(root: Path, budget: float | None = None, lanes: bool | None = None) -> Consent:
+def _guide_consent(
+    root: Path, budget: float | None = None, lanes: bool | None = None, *, model: str | None = None, declined: bool = False
+) -> Consent:
     """What one Enter records: balanced, the tests on, the hooks on, and --
     where a model resolves -- where automatic work goes, with the key in use
     bound to it, as setup records them at a terminal. With a `budget` (a yes
@@ -5258,16 +5434,18 @@ def _guide_consent(root: Path, budget: float | None = None, lanes: bool | None =
     of the plan, question 4: one number). With no key for a
     provider that reads one, no destination: setup without a key records
     nothing paid (the plan, step 6), and a key added later
-    through setup records it then."""
+    through setup records it then. `model`: the one chosen at the model
+    screen. `declined`: no to this folder's `.env` key, which is then bound
+    to nothing recorded."""
     selection = selected(root)
-    found = resolution(None, root)
+    found = resolution(model, root)
     destination_ = None
     bound = None
     if not selection.problem and selection.base_url is not None and found.model != UNNAMED:
         destination_ = Destination(provider=selection.provider.name, model=found.model, base_url=selection.base_url)
         if selection.provider.key_env is not None:
             in_use = credential(selection)
-            if in_use.value is None:
+            if in_use.value is None or (declined and in_use.source == "env_file"):
                 destination_ = None
             else:
                 try:
@@ -5330,7 +5508,9 @@ def _ticked(talk: Talk, name: str, words: str, *, ok: bool = True) -> None:
     talk.lines(screen.body_lines((screen.Row(f"{mark} {name}".ljust(13), words),)))
 
 
-def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by_line: bool, mark: str = "") -> bool:
+def _guide_do(
+    root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by_line: bool, mark: str = "", declined: bool = False
+) -> bool:
     """Screen G4b: the ready screen's lines, in their order, each ticked as
     it finishes or said as it fails without stopping the rest; with
     `line_by_line` (`c`) each is asked first, today's question where there
@@ -5377,13 +5557,16 @@ def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by
         doing.skip("note")
         for row in rows:
             doing.tick(row.label, row.text)
-    consent = _guide_consent(root, facts.budget, facts.lanes)
+    consent = _guide_consent(root, facts.budget, facts.lanes, model=facts.model, declined=declined)
     recorded = False
     try:
         if line_by_line:
+            # The drift screen answered its question already: handed on as
+            # given, so the line-by-line setup does not ask it a second time
+            # (found 2026-12-22, a trial on a real project).
             consent = resolve_setup(
                 consent,
-                Answers(),
+                Answers(lanes=facts.lanes),
                 tty=True,
                 ask=talk.ask,
                 say=talk.say,
@@ -5392,6 +5575,9 @@ def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by
             )
         applied = apply_setup(root, consent)
         recorded = True
+        if facts.model_asked:
+            chosen = consent.destination.model if consent.destination is not None else None
+            doing.tick("model", chosen or setup_module.NO_MODEL_LINE, ok=chosen is not None)
         doing.tick("hooks", "installed" if applied.written else "none installed")
         doing.tick("tests", "on" if consent.run_tests else "off")
         if consent.lanes:
@@ -5405,6 +5591,7 @@ def _guide_do(root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by
                 doing.tick("budget", f"none: {consent.mode} mode", ok=consent.mode != "automatic")
     except SetupError as exc:
         doing.tick("hooks", str(exc), ok=False)
+        doing.skip("model")
         doing.skip("tests")
         doing.skip("drift")
         doing.skip("budget")
@@ -6012,7 +6199,7 @@ def provider_and_key(root: Path, store: str, talk: Talk) -> bool:
         if base_url is None:
             url = (os.environ.get(providers.BASE_URL_ENV) or "").strip()
             if url:
-                talk.say(setup_module.mark(1, "Key"))
+                talk.say(setup_module.follow("Key"))
                 talk.say(
                     setup_module.wrap(
                         f"None needed for a server you run. {providers.BASE_URL_ENV} names its address, {url}, "
@@ -6028,7 +6215,7 @@ def provider_and_key(root: Path, store: str, talk: Talk) -> bool:
     name = provider.key_env
     if name is None:
         if named:
-            talk.say(setup_module.mark(1, "Key"))
+            talk.say(setup_module.follow("Key"))
             talk.say("  None needed for a server you run.")
         return False
     found = credential(selection)

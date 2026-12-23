@@ -369,7 +369,8 @@ def test_setup_screens_are_marks_bodies_and_questions_in_the_users_words(monkeyp
         assert result.stderr == "", (name, result.stderr)
         assert_wizard(result.stdout.splitlines())
     marks = [line[:6] for line in shown["first"].stdout.splitlines() if re.match(r"^\d of 5  ", line)]
-    assert marks == ["1 of 5", "1 of 5", "2 of 5", "3 of 5", "4 of 5", "4 of 5", "5 of 5"]
+    # Each mark once: a follow-up (the key, the timeout) has none of its own.
+    assert marks == ["1 of 5", "2 of 5", "3 of 5", "4 of 5", "5 of 5"]
 
 
 def test_setups_probe_is_the_four_items_before_its_question(monkeypatch, tmp_path: Path):

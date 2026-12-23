@@ -1383,3 +1383,13 @@ def test_done_lines_is_in_the_json_and_an_older_document_reads_as_zero():
     older = {key: value for key, value in data.items() if key != "done_lines"}
     assert Report.model_validate(older).done_lines == 0
     assert json.loads(render_json(build(STORY, INPUTS)))["done_lines"] == 1
+
+
+def test_a_criterion_that_numbers_itself_in_bold_prints_its_number_once():
+    # Found 2026-12-22: `4.1 **4.1** Wire...`. The words after the key lose
+    # the stars and their own number; the goal's text is left as written.
+    from samt.report import goal_lines
+
+    phases = [Phase(title="Core", criteria=["**1.1** `app.py` defines `def run`: it **runs**"])]
+    assert goal_lines(phases) == ["Phase 1 -- Core", "  1.1 `app.py` defines `def run`: it runs"]
+    assert phases[0].criteria[0].startswith("**1.1** ")

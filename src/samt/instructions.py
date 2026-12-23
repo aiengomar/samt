@@ -65,6 +65,7 @@ from samt.models import (
     Report,
     Verdict,
     argv_paths,
+    criterion_words,
     guard,
     placeholder,
     quoted_commands,
@@ -201,11 +202,19 @@ class Fact(BaseModel):
         return self.key if self.key is not None else (self.path or "?")
 
     @property
+    def words(self) -> str:
+        """The criterion's words as an instruction prints them after its key
+        (`models.criterion_words`): no emphasis stars, no number of its own."""
+        if self.text is None:
+            return ""
+        return self.text if self.key is None else criterion_words(self.key, self.text)
+
+    @property
     def quoted(self) -> tuple[str, ...]:
         """The project's and the specialists' words the fact carries: the
         criterion, the Done line, the details, the concern, the cited line.
         A verdict word inside one is theirs, not the writer's (`check`)."""
-        pieces = [self.text, self.done_line, self.statement, *self.details, self.concern, self.line, self.principle_text]
+        pieces = [self.text, self.words, self.done_line, self.statement, *self.details, self.concern, self.line, self.principle_text]
         return tuple(piece for piece in pieces if piece)
 
     @property
@@ -863,17 +872,17 @@ def template(candidate: Candidate) -> str:
     at = when(fact.at)
     if fact.kind == "contradicted":
         return (
-            f"Criterion {key} says: {fact.text}. PROJECT_STATE.md says it is done: {_gutter(fact.done_line)}. "
+            f"Criterion {key} says: {fact.words}. PROJECT_STATE.md says it is done: {_gutter(fact.done_line)}. "
             f"{report_sentence(fact)}: {_details(fact)}. Either make {files} do what {key} says, or correct that Done line."
         )
     if fact.kind == "guard-broken":
         return (
-            f"Criterion {key} is a guard: it already held when the goal was written: {fact.text}. "
+            f"Criterion {key} is a guard: it already held when the goal was written: {fact.words}. "
             f"{report_sentence(fact)}: {_details(fact)}. Make it hold again in {files}."
         )
     if fact.kind == "behind":
         return (
-            f"Criterion {key} says: {fact.text}. It is in phase {fact.phase}, behind the current phase {fact.current_phase}, "
+            f"Criterion {key} says: {fact.words}. It is in phase {fact.phase}, behind the current phase {fact.current_phase}, "
             f"and the report of {at} has it as not met: {_details(fact)}. Make it true in {files}."
         )
     if fact.kind in RAISED:
@@ -885,7 +894,7 @@ def template(candidate: Candidate) -> str:
         others = [path for path in candidate.bounds if path != fact.path]
         within = f", within the criterion's files ({files_words(others)} beside it)" if others else ""
         return (
-            f"Criterion {key} says: {fact.text}. Samt's {fact.role} agent raised this on {fact.path} and the judge kept it: "
+            f"Criterion {key} says: {fact.words}. Samt's {fact.role} agent raised this on {fact.path} and the judge kept it: "
             f"{findings.sanitized(fact.concern or '', findings.CONCERN_CHARS)}. The line it cites: {_gutter(fact.line)}. "
             f"Check whether that holds; if it does, {action}{within}."
         )
@@ -906,7 +915,7 @@ def template(candidate: Candidate) -> str:
     untouched = f"; no work was recorded on it since the baseline of {fact.baseline_at}" if fact.untouched and fact.baseline_at else ""
     title = f", {fact.phase_title}" if fact.phase_title else ""
     return (
-        f"Criterion {key} says: {fact.text}. It is in the current phase (phase {fact.current_phase}{title}), "
+        f"Criterion {key} says: {fact.words}. It is in the current phase (phase {fact.current_phase}{title}), "
         f"and the report of {at} has it as not met{untouched}. Make it true in {files}."
     )
 
@@ -920,7 +929,7 @@ def lane_text(fact: Fact) -> str:
     since = when(fact.lane_since or fact.at)
     losses = f" {'; '.join(fact.losses)}: restore them." if fact.losses else ""
     return (
-        f"Return to {key}: {fact.text}. This task may change {files_words(fact.lane_files)}. "
+        f"Return to {key}: {fact.words}. This task may change {files_words(fact.lane_files)}. "
         f"Since {since} these files changed outside them: {files_words(fact.off)}. "
         f"Put each back as it was when the task started, unless {key} needed it -- then say which and why.{losses}"
     )
@@ -1066,7 +1075,7 @@ def facts_text(candidate: Candidate) -> str:
     fact = candidate.fact
     lines = [f"# the instruction's facts: a {kind_words(fact.kind)}"]
     if fact.key is not None:
-        lines.append(f"criterion {fact.key}: {fact.text}")
+        lines.append(f"criterion {fact.key}: {fact.words}")
     if fact.kind == "contradicted":
         lines.append(f"the Done line the report accuses: {_gutter(fact.done_line)}")
         lines.append(f"the claim: {fact.statement}")

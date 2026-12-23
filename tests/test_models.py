@@ -892,3 +892,20 @@ def test_the_report_has_no_field_for_observations():
     # carry an observation, and `--json` is the same bytes with or without.
     assert "observations" not in Report.model_fields
     assert not any("observ" in name for name in Report.model_fields)
+
+
+def test_criterion_words_drop_markdown_stars_and_the_criterions_own_number():
+    # Found 2026-12-22: `4.1 **4.1** Wire...` in samt lane and samt next.
+    from samt.models import criterion_words
+
+    assert criterion_words("4.1", "**4.1** Wire the login in `src/a.py`") == "Wire the login in `src/a.py`"
+    assert criterion_words("4.1", "4.1: Wire it") == "Wire it"
+    assert criterion_words("4.1", "4.1 — Wire it") == "Wire it"
+    # Another number is the criterion's words, not its own number.
+    assert criterion_words("4.1", "4.10 seconds at most") == "4.10 seconds at most"
+    assert criterion_words("4.1", "4.1.2 is the sub-step") == "4.1.2 is the sub-step"
+    # Inside backticks nothing changes: that is where anchors live.
+    assert criterion_words("1.1", "**Bold** and *it*, `src/*.py` and `**x**`") == "Bold and it, `src/*.py` and `**x**`"
+    assert criterion_words("1.1", "a * b * c") == "a * b * c"
+    # A number alone is kept, so the line is never empty.
+    assert criterion_words("4.1", "**4.1**") == "4.1"

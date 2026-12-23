@@ -1568,6 +1568,31 @@ def probe(model: str, client: Any | None = None) -> Probe:
     )
 
 
+WRONG_SHAPE: tuple[str, ...] = ("tool call validation failed", "tool_use_failed", "failed to call a function")
+"""The words of a 400 a provider sends when it checked the model's reply
+against samt's tool and refused it (Groq's, seen live 2026-12-22 with
+openai/gpt-oss-120b): the model answered, in the wrong shape."""
+
+
+def wrong_shape(model: str, selection: Selection) -> str:
+    """One line for a reply the provider refused as the wrong shape, in
+    place of the provider's page of schema errors (found 2026-12-22): what
+    happened, and a model measured to answer in the right shape -- the
+    measured default on the row, else that nothing is measured there."""
+    who = selection.label
+    top = measure.derived(selection.provider.name, selection.base_url, None) if selection.base_url else None
+    measured = top.chosen.destination.model if top is not None and top.chosen is not None else None
+    if measured is not None and measured != model:
+        fix = f"{measured} is measured on {who}: samt setup chooses it"
+    elif measured is not None:
+        fix = "it is the measured default here, so retry, or samt setup chooses another model"
+    elif selection.provider.name == providers.DEFAULT:
+        fix = "samt setup chooses another model"
+    else:
+        fix = f"nothing is measured on {who} yet: samt setup can choose a measured model on OpenRouter"
+    return f"{model} on {who} replied in the wrong shape for samt's tool, and {who} refused the reply; {fix}."
+
+
 def _status_message(status: int, message: str, model: str, selection: Selection) -> str:
     """The provider's status codes, in the user's terms.
 
@@ -1577,6 +1602,8 @@ def _status_message(status: int, message: str, model: str, selection: Selection)
     of the same code, and its own name.
     """
     who = selection.label
+    if status == 400 and any(marker in message.lower() for marker in WRONG_SHAPE):
+        return wrong_shape(model, selection)
     if selection.provider.name == providers.DEFAULT:
         if status == 402:
             return "OpenRouter account has insufficient credits."

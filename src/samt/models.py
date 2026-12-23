@@ -762,6 +762,27 @@ def argv_paths(argv: tuple[str, ...]) -> list[str]:
     return paths
 
 
+_EMPHASIS = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])")
+
+
+def criterion_words(key: str, text: str) -> str:
+    """A criterion's words as printed after its key: markdown's emphasis
+    stars taken off outside backticks (`**4.1**` reads `4.1`), then a
+    leading number that is the key itself dropped (`4.1 Wire the login`
+    after `4.1` reads `Wire the login`). Found 2026-12-22: a goal that
+    numbers its own criteria in bold printed `4.1 **4.1** Wire...`. For
+    display only: the goal's text, its version digest and every anchor
+    are left as written; backticks, where anchors live, are never touched."""
+    pieces = text.split("`")
+    for at in range(0, len(pieces), 2):
+        pieces[at] = _EMPHASIS.sub(lambda match: match.group(1) or match.group(2), pieces[at])
+    words = "`".join(pieces)
+    own = re.match(rf"\s*{re.escape(key)}(?![\d.]\d)\.?\s*[:)\-\u2013\u2014]?\s+", words)
+    if own and words[own.end() :].strip():
+        return words[own.end() :]
+    return words
+
+
 def named_paths(criterion: str) -> list[str]:
     """The paths a criterion's own words name in backticks: the file
     arguments of the commands it quotes (`argv_paths`), and every
