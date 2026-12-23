@@ -328,7 +328,7 @@ def test_when_git_cannot_say_what_it_ignores_the_screen_says_so_with_the_fix(mon
 
 
 def test_the_moved_facts_of_the_screen_are_under_details(monkeypatch, planted: Path):
-    # Rule 11, the plan's moved-facts table for step 6: the data screen's
+    # Rule 11, the moved facts: the data screen's
     # listing line and the cost's derivation are --details' (the principles,
     # the git line, the secrets and the checks folded into the items).
     import samt.cli
@@ -633,7 +633,7 @@ def test_a_specialist_sees_no_check_result(monkeypatch, planted: Path):
 
 
 def test_no_prompt_that_pastes_the_report_shows_a_models_sentence_on_a_verdict_line():
-    """the plan, "Done when": the judge's view and the
+    """The judge's view and the
     next writer's picture, built from a report whose every statement is a
     model's prose, carry none of that prose -- on a verdict line or the
     contradiction block's `claim:` line -- and every verdict line says what

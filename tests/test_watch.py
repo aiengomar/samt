@@ -8911,7 +8911,7 @@ def test_the_clock_moves_once_a_second_and_says_how_long_a_stage_has_run():
 
 @pytest.mark.anyio
 async def test_a_check_says_each_stage_on_the_status_row_from_any_pane_and_clears_when_it_ends(planted: Path):
-    """W3: `Checking · running the tests, 3 of 10 · 0:42`, on whichever pane
+    """`Checking · running the tests, 3 of 10 · 0:42`, on whichever pane
     is open, until the check ends; then when it was checked."""
     import threading
 

@@ -1999,7 +1999,7 @@ pytestmark = pytest.mark.usefixtures("asked_as_before")
 
 
 def test_automatic_is_said_as_a_daily_budget_and_its_follow_up_asks_it_in_those_words(tty, tmp_path):
-    # Screen S3 of the plan: the limit Automatic always had,
+    # The budget's follow-up: the limit Automatic always had,
     # said as a budget; the answers recorded are the same as before.
     root = git_dir(project(tmp_path))
     result = runner.invoke(setup_app, [str(root)], input="\nautomatic\ny\n\nn\n\n0.40\n")

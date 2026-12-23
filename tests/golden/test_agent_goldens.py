@@ -10,8 +10,8 @@ what these tests read: the changes since the baseline, the criteria the
 record says no work went to, the paths the criteria name and the paths the
 met criteria's evidence names.
 
-Each planted concern is pinned true on disk in the terms its gate checks
-(the plan, "The finding" and "The judge"): a `drift` path changed
+Each planted concern is pinned true on disk in the terms its gate checks:
+a `drift` path changed
 since the baseline, is named by no criterion and by no met criterion's
 evidence; an `untouched` criterion is one of code's candidates and is not
 met; a `cannot-fail` path is a test file under an unpaired command criterion

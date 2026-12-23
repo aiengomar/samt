@@ -1,7 +1,7 @@
 """`samt next`'s writer, recorded: one live call per instruction kind, replayed offline.
 
-Step 4 of the plan ("Measurement", the first of the three things
-that stand where a bar would): `samt next` has no bar and no standing of its
+The first of the three things
+that stand where a bar would: `samt next` has no bar and no standing of its
 own, because nothing happens without a typed approval of the exact text.
 What stands instead is a recording the user types -- one call per kind over
 a fixed set of facts and pictures taken from the goldens -- replayed offline,
@@ -200,7 +200,7 @@ def test_recorded_text_passes_the_checks_and_is_shown_beside_its_template(monkey
     facts = facts_for(source, result)
     recorded = instructions.Candidate.model_validate(fixture["candidate"])
     assert facts.candidate.id == recorded.id and facts.candidate == recorded
-    # The wire is frozen (the plan, "The wire is frozen", step 2):
+    # The wire is frozen:
     # the picture the writer is shown is the bytes this recording was made on.
     # A screen change that leaks into `instructions.picture`, `_kind_words`,
     # `findings.finding_lines` or `cli._pair_facts` fails here, offline. The

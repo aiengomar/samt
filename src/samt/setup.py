@@ -1534,7 +1534,7 @@ def _ask_yes_no(ask, say, question: str, default: bool) -> bool:
 
 BUDGET_TITLE = "The daily budget"
 BUDGET_PLAIN = "Within it, paid steps run without asking; past it, samt asks. Every call is still priced, recorded and shown."
-"""The budget's follow-up to Automatic (screen S3 of the plan):
+"""The budget's follow-up to Automatic:
 the limit Automatic has always had, said as a budget."""
 
 
@@ -1545,12 +1545,12 @@ def budget_words(limit: float | None) -> str:
 
 
 BUDGET_QUESTION = "Let samt spend up to how much a day without asking? "
-"""S3's question, on a line of its own (screens rule 1: the question last,
+"""The budget question, on a line of its own (screens rule 1: the question last,
 one line); what Enter does is the body line above it (`budget_enter`)."""
 
 
 def budget_enter(default: float | None) -> str:
-    """The line above S3's question: what Enter keeps, or the shape of an answer."""
+    """The line above the budget question: what Enter keeps, or the shape of an answer."""
     if default is not None:
         return f"  Enter keeps ${default:.2f}; or type an amount in dollars."
     return "  An amount in dollars, like 0.40."
@@ -1708,8 +1708,7 @@ class ReadyFacts:
     """A `.git` is here or the git line creates one: a pre-commit can go in."""
 
     budget: float | None = None
-    """The daily budget a yes at the guide's budget screen chose (S1 of
-    the plan): its line, and Automatic recorded with it."""
+    """The daily budget a yes at the guide's budget screen chose: its line, and Automatic recorded with it."""
 
     lanes: bool | None = None
     """The answer to the guide's `Watch for drift?` screen: its line when
@@ -1730,8 +1729,8 @@ NO_MODEL_LINE = "NONE CHOSEN: samt check refuses until samt setup chooses one"
 
 
 def ready_lines(facts: ReadyFacts) -> tuple[tuple[str, str], ...]:
-    """Screen G4's lines as (name, words) and in the order they run
-    (the plan, item 2): git first, so the pre-commit has
+    """The ready screen's lines as (name, words) and in the order they
+    run: git first, so the pre-commit has
     somewhere to go; the hooks and the tests, recorded together; the state
     file last of what is written here, so the first commit passes; the
     snapshot after it, outside the folder, from the tree the coding agent
@@ -1770,8 +1769,7 @@ def _ready_hooks(facts: ReadyFacts) -> str:
     agents = list(facts.agents)
     named = agents[0] if len(agents) == 1 else ", ".join(agents[:-1]) + " or " + agents[-1] if agents else ""
     if named and facts.budget is not None:
-        # With a budget the stop hook is the closed loop (item 4 of
-        # the plan, screen S2's last paragraph).
+        # With a budget the stop hook is the closed loop.
         loop = f"when {named} stops, check, run the agents, send back what they find"
         return f"check on each commit; {loop}" if facts.pre_commit else loop
     if facts.pre_commit and named:

@@ -1215,8 +1215,8 @@ class Probed(BaseModel):
 
 
 FINDING_KINDS: tuple[str, ...] = ("not-as-claimed", "cannot-fail", "drift", "untouched", "unclear")
-"""The five kinds of finding `samt agents` may raise (the plan,
-"The finding"), closed: code that does not do what is claimed, a test that
+"""The five kinds of finding `samt agents` may raise,
+closed: code that does not do what is claimed, a test that
 cannot fail, work that pulls away from the goal or its principles, goal no
 work went to, and a criterion with more than one reading."""
 

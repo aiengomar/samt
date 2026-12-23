@@ -697,8 +697,7 @@ def gate(
     facts: Facts,
 ) -> tuple[list[Finding], list[str]]:
     """The findings kept, in the specialist's order, and one warning line per
-    one dropped. Each kind has its own citation rule (the plan,
-    "The finding"), and the one thing code confirms about a cited line is
+    one dropped. Each kind has its own citation rule, and the one thing code confirms about a cited line is
     that a read returned it for that listed path during this run. Deduped on
     (kind, criterion, path), then the first `MAX_FINDINGS`. With no
     principles written, the drift rule is exactly what it was before

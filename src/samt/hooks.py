@@ -1324,8 +1324,8 @@ def status(root: Path = Path("."), *, footer: bool = True, automatic: bool = Fal
     run and whether it is the one printing, one per agent, and how to change
     it -- the commands to type, left out (`footer`) where the window's rows
     start them instead. `automatic`: the project's setup answer is
-    Automatic, so an installed stop hook's row says the closed loop (screen
-    L4 of the plan) -- told by `cli.py`; this module never
+    Automatic, so an installed stop hook's row says the closed loop
+    -- told by `cli.py`; this module never
     reads the mode."""
     root = Path(root)
     rows: list[tuple[str, str]] = []
@@ -1355,7 +1355,7 @@ def status(root: Path = Path("."), *, footer: bool = True, automatic: bool = Fal
 
     # One row per hook, its words wrapped to the width under the label's
     # column (docs/boundaries/screens.md, rule 10; decided 2026-10-25 over
-    # the plan's "rows as they are", whose rows reached 130 columns).
+    # rows printed as they were, which reached 130 columns).
     lines: list[str] = []
     for label, words in rows:
         # A backtick-quoted command is one word: it is typed whole, so it is read whole.
@@ -1419,7 +1419,7 @@ LOOP_WORDS = (
     "in automatic mode it checks after a turn that changed files, runs the agents within the budget "
     f"and sends back what they find, {LOOP_ROUNDS} rounds at most"
 )
-"""An installed stop hook's last words in Automatic mode (screen L4)."""
+"""An installed stop hook's last words in Automatic mode."""
 
 
 def _agent_status(agent: Agent, root: Path, pre: Baked | None, listed: tuple[str, ...], *, automatic: bool = False) -> str:
@@ -1608,8 +1608,8 @@ class Loop:
     paused, the destination as confirmed (`ledger.permit` off a terminal).
     `run(root, deadline)`: one round -- the check, then the agents within
     the budget and before `deadline` (`time.time()` seconds). `spend(root)`:
-    today's figures for L3. `newest(root)`: the newest report on record, for
-    what L3 names as still open -- read by `cli.py`, the one module that
+    today's figures for `loop.after_line`. `newest(root)`: the newest report on
+    record, for what `loop.after_line` names as still open -- read by `cli.py`, the one module that
     opens the history (the history boundary)."""
 
     gate: Callable[[Path], bool]
@@ -1743,7 +1743,7 @@ def _loop_stop(where: Path, payload: dict, stdin_text: str, closed: Loop, err: C
     count cleared; a round with something to hand back blocks, the count
     written first (a count that cannot be written raises, and the caller
     falls back to today's answer); a round with nothing lets the agent stop
-    with L2's second line and clears the count."""
+    with `loop.user_line`'s second line and clears the count."""
     session = str(payload.get("session_id") or payload.get("sessionId") or "")
     active = bool(payload.get("stop_hook_active"))
     stop = loop.stop_of(stdin_text)

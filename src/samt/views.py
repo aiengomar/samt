@@ -1286,7 +1286,7 @@ def rows_text(header: Iterable[Line], rows: Iterable[Item]) -> list[str]:
 
 # --- Home: where the project stands, and what needs you ---------------------------
 #
-# What the window opens on (the plan, "Home"). Every line is
+# What the window opens on: Home. Every line is
 # a count of the goal, a report line, a stored result's own words or the
 # window's status, passed in as data (`Facts`): nothing here reads a disk or
 # a store, and nothing decides. "Needs you" is three groups and never one,
@@ -1525,8 +1525,7 @@ SET_UP_DONE = "This folder is set up. Next:"
 NEXT_TITLE = "Next"
 START_AGENT = "Start your coding agent here"
 SEND_FIRST = "Send it this first message:"
-"""Home's *Next* once the guide set the folder up (the plan,
-screen G5): three lines; `ctrl+c` copying the message is the keys row's."""
+"""Home's *Next* once the guide set the folder up: three lines; `ctrl+c` copying the message is the keys row's."""
 NO_KEY_YET = "No key yet: checks that need a model are off until you add one in Settings → Setup."
 """Under Home's *Next* after a setup with no key (the plan, step
 6), until a key is held."""
@@ -2073,8 +2072,7 @@ WRITE_FIRST_STEP = "Write your coding agent's first instruction: {words}"
 START_STEP = "Start your coding agent: nothing is built yet"
 START_LATER = "The agents look once something has changed."
 NOTHING_STEP = "Nothing to do now: checked {checked}, the agents looked at {agents}, nothing for samt next to write."
-"""Home's first row once the folder is set up with a goal (screen H1 of
-the plan): the one step that makes sense now, its price,
+"""Home's first row once the folder is set up with a goal: the one step that makes sense now, its price,
 and what Enter does."""
 
 
@@ -2125,7 +2123,7 @@ def next_step(facts: Facts) -> Todo | str | None:
 def start_step(facts: Facts) -> Todo:
     """The *Next step* row while nothing is built: start the coding agent
     and send it the first message, which Enter (or `ctrl+c`) copies -- the
-    same words as Home's *Next* after the guide (screen G5)."""
+    same words as Home's *Next* after the guide."""
     from samt.notes import FIRST_MESSAGE
 
     if facts.agent:
@@ -2237,7 +2235,7 @@ def needs_you(facts: Facts) -> list[tuple[str, list[Todo]]]:
 
 
 def next_words(facts: Facts) -> list[str]:
-    """Home's *Next* once the guide set the folder up (screen G5): start the
+    """Home's *Next* once the guide set the folder up: start the
     coding agent, send it the first message (`notes.FIRST_MESSAGE`, which
     `ctrl+c` copies), check. The message is one line, wrapped only on screen."""
     from samt.notes import FIRST_MESSAGE
@@ -2263,7 +2261,7 @@ def home(facts: Facts) -> tuple[list[str], list[tuple[str, tuple[str, ...]]], li
     set it up), the status rows, and the rows beneath -- Start here, then
     "Needs you" with its groups."""
     if facts.fresh:
-        # No rows under *Next* (screen G5): the goal is the Phases pane's, the
+        # No rows under *Next*: the goal is the Phases pane's, the
         # mode and the hooks Settings', and the status line says them once,
         # until the first check (`watch.set_up_words`).
         status: list[tuple[str, tuple[str, ...]]] = []
@@ -2284,7 +2282,7 @@ def home(facts: Facts) -> tuple[list[str], list[tuple[str, tuple[str, ...]]], li
     items: list[HomeItem] = []
     step = next_step(facts)
     if step is not None:
-        # The first row Enter reaches on Home (screen H1): the step, or the
+        # The first row Enter reaches on Home: the step, or the
         # one line that there is nothing to do, which Enter does nothing on.
         items.append(Title(NEXT_STEP))
         items.append(step if isinstance(step, Todo) else Todo(number="", words=step))

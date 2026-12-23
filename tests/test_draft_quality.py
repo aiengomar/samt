@@ -496,7 +496,7 @@ class Metrics:
 
     @property
     def tested_recall(self) -> float:
-        """Reported beside the bar, never in it (the plan, "Metrics")."""
+        """Reported beside the bar, never in it."""
         return self.tested / self.tested_named if self.tested_named else 1.0
 
 
@@ -947,8 +947,8 @@ SCORED: dict[tuple[str, str], Metrics] = {
 }
 """The recorded runs' metrics, pinned equal to what the transcripts derive
 (as `measure.MEASURED` is to its fixtures). The "before" runs of
-2026-10-27 were recorded on the prompt at 7d98e7c and are in
-the plan, "The before table"; their transcripts no
+2026-10-27 were recorded on the prompt at 7d98e7c and are
+not kept here; their transcripts no
 longer parse under this schema and were removed with their entries."""
 
 def on_this_prompt() -> bool:

@@ -1074,7 +1074,7 @@ def test_after_the_description_the_drafts_progress_is_said_at_once_and_each_call
     assert second.startswith(f"{samt.cli.DRAFTING} · calling openai/gpt-6-luna: call 2 of at most {most}; ")
 
 
-# --- the budget, asked once (S1 to S2 of the plan, item 3) -------------------
+# --- the budget, asked once ----------------------------------------------------
 
 
 @pytest.fixture
@@ -1103,7 +1103,8 @@ def test_with_a_priced_destination_the_budget_is_asked_before_ready_and_enter_gr
     ]
     assert "$0.40: about 20 rounds of a check and the agents, typically · each call recorded" in scripted.statuses
     assert [mark for mark in scripted.marks if mark][:3] == ["step 1 of 3", "step 2 of 3", "step 3 of 3"]
-    # Enter alone at S1: no budget, Balanced as before, and G4 is today's.
+    # Enter alone at the budget screen: no budget, Balanced as before, and the
+    # ready screen is today's.
     assert samt.cli.READY_STATUS in scripted.statuses
     assert "budget" not in flat(scripted.screen_of(samt.cli.READY_QUESTION)).split()
     consent = trust.load(tmp_path)[0]

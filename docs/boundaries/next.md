@@ -260,8 +260,7 @@ Its rules:
   changes when nobody acts, and Samt never waits for an answer. Nothing new
   for the user to keep: the store is code's. A plain folder runs all of it:
   no Git anywhere in the path.
-- **No bar and no standing of its own** (the plan,
-  "Measurement"): nothing happens without a typed approval of the exact
+- **No bar and no standing of its own**: nothing happens without a typed approval of the exact
   text, after the person read it, so the gate is the reading. What stands
   instead: the recordings the user types (`SAMT_RECORD=1`, one per kind
   the goldens can carry, under `tests/fixtures/next/<kind>/<destination

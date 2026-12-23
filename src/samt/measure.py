@@ -154,8 +154,8 @@ def git_of(reflog: str) -> dict[str, str]:
     }
 
 
-"""`FINDING_KINDS`, the five kinds of finding (the plan, "The
-finding"), is `models.FINDING_KINDS`: one closed list, imported above."""
+"""`FINDING_KINDS`, the five kinds of finding, is
+`models.FINDING_KINDS`: one closed list, imported above."""
 
 
 @dataclass(frozen=True)
@@ -709,8 +709,8 @@ class Measured(BaseModel):
     destinations: dict[str, Entry] = {}
     pairs: dict[str, Pair] = {}
     """The agents layer's entries, one per (specialists, judge) pair
-    (`pair_key`), beside the destinations' -- its own key, as the plan says
-    (the plan, "Measurement"). Empty in a file written before
+    (`pair_key`), beside the destinations' -- its own key.
+    Empty in a file written before
     2026-10-17."""
 
 

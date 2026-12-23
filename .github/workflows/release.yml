@@ -1,6 +1,6 @@
 name: release
 
-# the plan, steps 8 and 11. Nothing here runs until a tag `v*` is
+# Nothing here runs until a tag `v*` is
 # pushed; by hand (workflow_dispatch) it runs only when the ref chosen is a
 # tag. Every tag goes to TestPyPI; a tag without a pre-release part then
 # waits for the owner's approval of the `pypi` environment, and goes to PyPI.
@@ -108,7 +108,7 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
 
   # The `pypi` environment requires the owner's approval before every upload
-  # (decided, Q14), and only for a tag without a pre-release part.
+  # and only for a tag without a pre-release part.
   pypi:
     name: publish to PyPI
     needs: [build, testpypi]

@@ -907,8 +907,7 @@ def test_first_open_shows_the_goal_its_principles_and_starts_with_the_check(plan
     guided = replace(facts, guided=True)
     assert guided.fresh and home_views.start_here(guided) == []
     words, status, _ = home_views.home(guided)
-    # Three lines under one heading, and no rows under them (screen G5 of
-    # the plan): the status line says the setup once.
+    # Three lines under one heading, and no rows under them: the status line says the setup once.
     assert words[:3] == [home_views.SET_UP_DONE, "", f"  1  {home_views.START_AGENT}"]
     assert [line[:4] for line in words if line[2:3].isdigit()] == ["  1 ", "  2 ", "  3 "]
     assert words[5].startswith("  3  Press shift+c to see where it stands (") and status == []

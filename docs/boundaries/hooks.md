@@ -375,8 +375,8 @@ baseline on their first run. Thirteen rules:
 Bare `samt hooks` is the status: one row per hook (the pre-commit, a stop
 hook per agent, the file rule), its words wrapped to 80 columns under the
 label's column with a backtick-quoted command kept whole (decided
-2026-10-25, step 8 of the plan, over the plan's "rows as they
-are": rule 10 of the screens boundary), then `To change` and one command a
+2026-10-25, over rows printed as they were: rule 10 of the screens
+boundary), then `To change` and one command a
 line (`hooks.TO_CHANGE`).
 
 ## The four dialects

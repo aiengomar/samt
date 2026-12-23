@@ -94,8 +94,8 @@ becoming a second judge or a quiet spender:
   and the header counts them; `shift+r`, the check's key until step 0c of
   the plan, says `shift+r is now shift+c: check` and
   starts nothing. **Home's first row, once the folder is set up with a goal
-  of its own, is the one step `views.next_step` chose** (since 2026-11-16,
-  item 2 of the plan; screen H1): the first of -- the state
+  of its own, is the one step `views.next_step` chose** (since 2026-11-16):
+  the first of -- the state
   file behind the disk (sync, free); no check this session, or files
   changed since it (the check, at `shift+c`'s price); the agents never ran,
   or files changed since they last looked (their typical and most figures

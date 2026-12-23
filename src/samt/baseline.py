@@ -1,7 +1,7 @@
 """The baseline and the record of work: what `samt agents` measures change from.
 
-Two things `samt agents` needs that no run of `samt .` keeps
-(the plan, "Prerequisites"), both kept by code, outside the repo,
+Two things `samt agents` needs that no run of `samt .` keeps,
+both kept by code, outside the repo,
 sealed -- a baseline inside the project could be rewritten by the coding
 agent to erase its own drift:
 

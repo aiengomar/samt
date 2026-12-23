@@ -2019,8 +2019,8 @@ def test_status_has_one_line_per_agent_and_says_the_sealed_rule_is_claude_code_o
 
 
 def test_status_rows_wrap_to_80_columns_under_their_label_and_keep_a_command_whole(tmp_path):
-    # Decided 2026-10-25 (step 8 of the plan): rule 10 over the
-    # plan's "rows as they are", whose rows reached 130 columns. A row's
+    # Decided 2026-10-25: rule 10 over rows printed as they were,
+    # which reached 130 columns. A row's
     # words continue under its label's column; a backtick-quoted command is
     # never broken, since it is typed whole.
     from samt import screen

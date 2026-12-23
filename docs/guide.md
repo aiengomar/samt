@@ -1230,7 +1230,9 @@ as it always did), and after a yes how long each test command may take
 (`--timeout SECONDS`; the default is 120, and every run here then uses the
 answer unless `--timeout` is typed on it); and, outside Manual, whether to
 install the automatic checks -- one before each git commit, one when your
-coding agent says it is done: the hooks below. Two more questions come only where
+coding agent says it is done: the hooks below. Then `Watch for drift?`, Enter is
+yes ([Lanes](#lanes); `--lanes`, `--no-lanes` and `--lane-limit FILES` off a
+terminal). Two more questions come only where
 they apply, marked `one more:`: the daily budget, for Automatic, and on a
 provider that sends no price with its responses, what the selected model
 costs per million input and output tokens (`--price-in`, `--price-out`), so
@@ -1452,7 +1454,8 @@ for byte. A project directory literally named `hooks` is reached as `samt
 
 Samt is a monitor, and a monitor that forgets every run cannot tell you when
 something broke. Every full run — `samt check` itself, and `shift+c` in the window —
-appends its report to `.samt/history/` in the project.
+appends its report to `.samt/history/` in the project. It also lists every
+[lane](#lanes) and what you chose for it.
 
 ```sh
 samt history                     # one line per run, and when each lie started
@@ -1879,7 +1882,8 @@ hands it to your coding agent once, at its next stop, as *your* order --
 10:02Z):` -- after the sync reason and before the agents' findings. If a
 bounded file or the criterion changed between your approval and that stop,
 the instruction is cancelled, returned to you at the next `samt next`, and
-proposed again from the facts as they stand. A deleted candidate is not
+proposed again from the facts as they stand. On a project that watches for
+drift, approving an instruction also opens its [lane](#lanes). A deleted candidate is not
 proposed again while its fact stands. Nothing Samt reports depends on an
 instruction: no verdict, tag, count or exit code moves, and the command
 exits 0 once you answered its first question. Before anything is spent it
@@ -1889,6 +1893,52 @@ from a (specialists, judge) pair that measured below the bar may still
 become an instruction -- a sentence above it says so (`this finding is
 from agents and a judge that measured below the bar on the sample
 projects`), and so does its attribution line. Needs a terminal.
+
+## Lanes
+
+```sh
+samt lane .              # the open lane: its goal line, its files, the files changed off it
+samt lane . 2.1          # open one by hand on criterion 2.1, for the files it names
+samt lane . --widen src/db.py   # add a file or folder to the open lane
+samt lane . --close      # close it; samt history keeps it
+samt lane . --limit 5    # how many files off the lane tell you (default 3)
+samt lane . --json       # the open lane as JSON, null when none is open
+```
+
+A coding agent told "change only `src/auth.py`" can still rewrite
+`src/db.py`, delete two tests and edit a file a `guard:` line protects. A
+**lane** is one task's goal line and the files it may change. When you
+approve a `samt next` instruction, its lane opens on its own, and from then on
+samt counts, with plain code and no model, the files changed off it:
+
+- **tests**: an existing test file gone or with fewer test functions,
+  anywhere, inside the lane too (a lane allows changes, never a lost test);
+- **guards' files**: a file a `guard:` line names, changed outside the lane;
+- **everything else** added, changed or removed outside the lane.
+
+`PROJECT_STATE.md` never counts. When the count reaches the limit (3 unless
+you set one), or at once for a lost test, `samt check` says so on stderr,
+after its result, with a last line that points to `samt lane`:
+
+```
+samt: lane 3.2: 1 test file lost tests, 3 other files changed off the lane since 2026-12-22 09:40 (the limit is 3)
+  tests/test_store.py LOST 1 of 4 test functions; src/store.py; setup.cfg; docs/notes.md
+```
+
+`samt lane` at a terminal shows the same files and asks one key: **b** sends
+your coding agent back (an instruction built from a template, which you read
+and approve as in `samt next`; your coding agent gets it through the stop hook
+the next time it stops), **w** adds those files to the lane, **i** ignores them
+until they change again. Enter leaves it as it is.
+
+The count is a count, never a verdict: it changes no verdict, tag or exit
+code, and nothing goes to your coding agent unless you approve it. The alert
+is never in the stop hook's answer, an MCP result or `PROJECT_STATE.md`.
+Watching is off until you say yes to `Watch for drift?` in `samt setup` or
+the first-run guide. Opening, widening, closing and the three keys need a
+terminal, so an agent cannot move its own lane. The lane is stored outside
+the project, and `samt history` lists every lane and every choice. The
+`--json` report has a `lane` key, `null` when no lane is open.
 
 ## Development
 

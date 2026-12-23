@@ -232,7 +232,7 @@ def test_nothing_to_do_is_the_same_message_in_init_and_sync(monkeypatch, tmp_pat
 
 
 def test_the_moved_facts_of_init_and_sync_have_their_new_home(monkeypatch, tmp_path: Path):
-    # Rule 11, the plan's moved-facts table for step 3: the diff of both
+    # Rule 11, the moved facts: the diff of both
     # commands is under --details, on stdout as it was; the default screen
     # names the flag.
     monkeypatch.setattr(samt.setup, "interactive", lambda: False)
@@ -386,7 +386,7 @@ def test_setups_probe_is_the_four_items_before_its_question(monkeypatch, tmp_pat
 
 
 def test_the_moved_facts_of_setup_have_their_new_home(monkeypatch, tmp_path: Path):
-    # Rule 11, the plan's moved-facts table for step 4.
+    # Rule 11, the moved facts.
     shown = setup_screens(monkeypatch, tmp_path)
     out = shown["first"].stdout
     # The expert line: not on a new user's first screen (decided 2026-10-26);
@@ -514,7 +514,7 @@ def test_the_result_section_comes_after_the_report_and_names_the_problem_first(m
 
 
 def test_the_moved_facts_of_samt_dot_have_their_new_home(monkeypatch, tmp_path: Path):
-    # Rule 11, the plan's moved-facts table for step 5.
+    # Rule 11, the moved facts of samt check.
     from test_cli import anchored_project
 
     shown = check_screens(monkeypatch, tmp_path)
@@ -770,7 +770,7 @@ def test_the_whole_screen_of_samt_agents_as_the_user_sees_it(monkeypatch, tmp_pa
 
 
 def test_the_moved_facts_of_samt_agents_have_their_new_home(monkeypatch, tmp_path: Path):
-    # Rule 11, the plan's moved-facts table for step 6: the round lines, the
+    # Rule 11, the moved facts: the round lines, the
     # drop lines, the unread block and the full report are --details'; the
     # withheld count no longer counts the goal and the state file (finding B).
     default = drift_run(monkeypatch)
@@ -1071,8 +1071,8 @@ def test_the_spend_view_is_a_title_and_an_indented_body(tmp_path: Path):
 
 
 def test_samt_hooks_status_wraps_to_the_width_and_says_the_users_words(tmp_path: Path):
-    # Rule 10 over the status rows (decided 2026-10-25 over the plan's "rows
-    # as they are"), rule 8 over every line: "claude file rule", never
+    # Rule 10 over the status rows (decided 2026-10-25 over rows printed
+    # as they were), rule 8 over every line: "claude file rule", never
     # "sealed read rule".
     from samt import hooks
 

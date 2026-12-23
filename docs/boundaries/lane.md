@@ -6,8 +6,8 @@ told "change only src/auth.py" that also rewrote src/db.py, deleted two
 tests and edited the file a `guard:` line protects was drifting, and the
 owner learned it from the next full check at best. A **lane** is a task's
 goal line and the files it may change; Samt counts, by plain code, the
-files changed **off the lane** since it opened, tells the owner past a
-limit, and offers three choices. Built 2026-12-21. Its rules:
+files changed **off the lane** since it opened, tells the owner when that
+count reaches a limit, and offers three choices. Built 2026-12-21. Its rules:
 
 - **Optional, and off until the owner turns it on.** One question in `samt
   setup`, one key, Enter is yes: `Watch for drift? Enter is yes [Y/n]`

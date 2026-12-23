@@ -1,6 +1,6 @@
 [project]
 name = "samt"
-version = "0.1.0"
+version = "0.1.1"
 description = "Your coding agent says it is done. samt checks whether it really is."
 readme = "README.md"
 license = "MIT"
@@ -18,8 +18,8 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
-    # "Programming Language :: Python :: 3.13" and "3.14" are added in
-    # step 10 of the plan, once CI has run them green
+    # "Programming Language :: Python :: 3.13" and "3.14" are added
+    # once CI has run them green
     "Topic :: Software Development :: Quality Assurance",
     "Topic :: Software Development :: Testing",
 ]

@@ -2,7 +2,7 @@
 
 Usage: python -I release_tag.py TAG pyproject.toml
 
-The release workflow (the plan, step 8) passes the tag through
+The release workflow passes the tag through
 an environment variable, never by interpolating it into the script. Exit 1,
 with one `::error::` line, when the tag is not `v` + the version, or the
 version is not one PyPI should get from this repository: a final release

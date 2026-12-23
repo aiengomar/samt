@@ -32,8 +32,7 @@ named `mcp` is reached as `samt ./mcp`.
 watch` with no argument does: Home, no model called. Anything else is the
 report as before: any argument, or bare `samt` off a terminal (a pipe, `samt >
 out.txt`, CI, a hook, a coding agent's shell), so a script that runs bare
-`samt` sees no change (the plan, "Plain `samt` opens the
-window").
+`samt` sees no change.
 
 `samt sync [ROOT] [--write]` writes the state file, and it writes that one
 file: the fenced block of PROJECT_STATE.md that `sync.py` derives (the
@@ -431,7 +430,7 @@ def beneath(shown: screen.Screen, lines: tuple[str, ...]) -> screen.Screen:
 
 
 def show_version(asked: bool) -> None:
-    """`samt --version` (step 5 of the plan, Q15): `samt 0.1.0`
+    """`samt --version`: `samt <version>`
     from the installed metadata (`history.version`, so a checkout run in
     place says `samt unknown`), then exit 0. Eager, so it runs before ROOT
     or any other flag is read: it reads no project, calls no model, writes
@@ -2703,8 +2702,7 @@ on the field's row, and the hints row says what Enter does."""
 
 @dataclass(frozen=True)
 class Talk:
-    """Where a command's questions are read and its lines printed (step 4 of
-    the plan, "The conversation"): the terminal on the
+    """Where a command's questions are read and its lines printed: the terminal on the
     command line (`at_terminal`), a pane in the window. Each interactive
     command's body takes one, so the window runs the same body the command
     line runs and only where a question is read and a line is printed
@@ -4125,7 +4123,7 @@ GUIDE_COMMAND = "samt"
 
 WELCOME_TITLE = "Set up this folder?"
 WELCOME = "samt checks your coding agent's work against your goal."
-"""The welcome (the plan, screen G1): one question, one
+"""The welcome: one question, one
 plain line. What samt does in full is docs/guide.md's."""
 
 SET_UP_ROW = "Set up this folder"
@@ -4226,7 +4224,7 @@ class GuideFacts:
     set_up: bool
     priced: bool = False
     """The provider a call would go to sends a price with its responses
-    (OpenRouter's row): only then does the guide ask the budget (S1)."""
+    (OpenRouter's row): only then does the guide ask the budget."""
     env_key: bool = False
     """The key held is in this folder's `.env` and picked the provider on
     its own (the one key there): often the project's own key, not one meant
@@ -4287,7 +4285,7 @@ def guide_facts(root: Path) -> GuideFacts:
 
 def _priced_now(root: Path, selection: Selection) -> bool:
     """Does the provider a call would go to price its calls, and list a price
-    for the model now? Only then can the guide suggest a budget (S1). The
+    for the model now? Only then can the guide suggest a budget. The
     list is the one the default model was read from, once per process."""
     if selection.problem or not selection.provider.priced:
         return False
@@ -4301,7 +4299,7 @@ def _priced_now(root: Path, selection: Selection) -> bool:
 def guide_steps(facts: GuideFacts) -> tuple[str, ...]:
     """The screens after the welcome, each only while its fact is missing:
     `key`, `goal`, and `ready` until the setup is recorded -- the budget
-    (S1, item 3 of the plan) before it where the provider
+    screen before it where the provider
     sends a price, since elsewhere the guide asks no price, and only while a
     key is held: without one nothing can spend (the plan, step
     6). A key typed at the key screen adds it then (`_guide`). A key found
@@ -4327,7 +4325,7 @@ def guide_steps(facts: GuideFacts) -> tuple[str, ...]:
 
 def welcome_status(facts: GuideFacts, steps: Sequence[str]) -> str:
     """The welcome's status row: how many steps setting up takes, and a fact
-    already here, said and not asked (screen G1)."""
+    already here, said and not asked."""
     count = len(steps)
     steps_words = screen.plural(count, "step")
     key = "key" not in steps
@@ -4345,7 +4343,7 @@ def welcome_status(facts: GuideFacts, steps: Sequence[str]) -> str:
 
 
 def key_plain(provider: providers.Provider, *, stored: str | None, refused: bool = False, shadowed: bool = False) -> str:
-    """The key screen's one plain line (screen G2): where to get a key, and
+    """The key screen's one plain line: where to get a key, and
     that Enter goes on without one; that the provider refused the one typed;
     or that one is stored already; or, after a no to this folder's `.env`
     key, that the `.env` one is still read first for its own provider
@@ -4372,7 +4370,7 @@ def store_words() -> str:
 
 DESCRIBE_QUESTION = "What are you building?"
 FINISHED_QUESTION = "What should this project do when it is finished?"
-"""The description's screen (G3); on a folder with code, the second
+"""The description's screen; on a folder with code, the second
 (the plan, item 6: words only, nothing sent changes). The
 question and the field, nothing else: no example in the field, only its
 cursor, and the price on the status row (the walkthrough of 2026-11-13)."""
@@ -4451,7 +4449,7 @@ class Guided:
     chosen: bool = False
     said: str = ""
     budget: float | None = None
-    """The daily budget a yes at S1 chose: one Enter at *Ready* then records
+    """The daily budget a yes at the budget screen chose: one Enter at *Ready* then records
     Automatic with it as its limit. None: no budget, Balanced as before."""
     lanes: bool = True
     """The answer at the drift screen, Enter's yes until it is answered:
@@ -4574,7 +4572,7 @@ def _back(exc: EOFError) -> bool:
 
 
 def _guide_key(root: Path, talk: Talk, mark: str, guided: Guided) -> bool:
-    """Screen G2. False on Escape (back). The key typed is stored at once,
+    """The key screen. False on Escape (back). The key typed is stored at once,
     as setup stores it; on a provider whose list reads the key, the list is
     asked for free and a refusal asks again. The model is said, not asked:
     the measured default, which Settings, Setup changes. Accepted, the next
@@ -4775,7 +4773,7 @@ NO_MODEL_SAID = "No model chosen: samt check needs one, and samt setup chooses i
 
 def _key_line(root: Path, selection: Selection, where: str | None) -> str:
     """`Key stored in Windows Credential Manager · model openai/gpt-6-luna,
-    the measured default`: the status row after a key is accepted (G2)."""
+    the measured default`: the status row after a key is accepted."""
     found = resolution(None, root)
     key = f"Key stored in {where}" if where else ("No key needed" if selection.provider.key_env is None else "Key found")
     if found.model == UNNAMED:
@@ -4806,7 +4804,7 @@ def _guide_address(talk: Talk, mark: str, default: str) -> str | None:
 
 
 def _other_provider(talk: Talk, mark: str, current: providers.Provider) -> providers.Provider | None:
-    """`o` at the key (screen G2b): another provider, one row each in setup's
+    """`o` at the key: another provider, one row each in setup's
     words; a row note is the one plain line."""
     rows = provider_rows()
     names = [facts.provider.name for facts in rows]
@@ -4854,7 +4852,7 @@ def price_status(root: Path, consent: Consent, model: str, selection: Selection,
 
 
 def _guide_goal(root: Path, talk: Talk, guided: Guided, mark: str) -> str:
-    """Screen G3, and the draft's questions and review after it: `next` once
+    """The description's screen, and the draft's questions and review after it: `next` once
     a goal is written, `back` on Escape, `none` on *Not now* where no draft
     can be made. The description is the yes to the priced call; Enter on an
     empty line writes the scaffold. Where no test runner is found, the
@@ -5263,7 +5261,7 @@ def budget_status(usd: float) -> str:
 
 
 def suggested_budget(root: Path) -> float | None:
-    """The guide's suggested budget (S1): samt's own arithmetic on the
+    """The guide's suggested budget: samt's own arithmetic on the
     provider's live price, never a table -- `BUDGET_ROUNDS` rounds of a
     check and a run of the agents at what each typically costs now (the
     check's request with the recorded plain runs' output, `measure.TYPICAL`;
@@ -5309,9 +5307,9 @@ def suggested_budget(root: Path) -> float | None:
 
 
 def _guide_budget(root: Path, talk: Talk, mark: str, guided: Guided) -> str:
-    """Screen S1 (item 3 of the plan): the daily budget,
+    """The budget screen: the daily budget,
     asked once. The mark rests on `n`, so Enter alone grants nothing; `y`
-    takes the suggested figure, `o` asks for another (S1b). `next` with
+    takes the suggested figure, `o` asks for another (`_guide_amount`). `next` with
     `guided.budget` set or cleared, `back` on Escape. Where no figure can
     be suggested the screen is left out."""
     suggested = suggested_budget(root)
@@ -5339,8 +5337,8 @@ def _guide_budget(root: Path, talk: Talk, mark: str, guided: Guided) -> str:
 
 
 def _guide_amount(talk: Talk, mark: str, default: float) -> float | None:
-    """Screen S1b: another amount, in a field holding the figure to edit;
-    None on Escape (back to S1). Zero, a negative or words are asked again."""
+    """Another amount, in a field holding the figure to edit;
+    None on Escape (back to the budget screen). Zero, a negative or words are asked again."""
     while True:
         guide_screen(talk, AMOUNT_KEYS, mark, AMOUNT_QUESTION, AMOUNT_PLAIN, status=AMOUNT_STATUS)
         talk.example("", value=f"${default:.2f}")
@@ -5388,14 +5386,14 @@ READY_QUESTION = "Set up this folder like this?"
 READY_ROWS = ("Yes, do all of it", "Choose line by line", "Not now")
 READY_LETTERS = ("y", "c", "n")
 READY_STATUS = "All free: nothing paid runs on its own"
-"""The ready screen (G4): one Enter does it all, the mark on `y`. The mode
+"""The ready screen: one Enter does it all, the mark on `y`. The mode
 it records (`setup.GUIDE_MODE`) is said on Home's status row once it is set
 up, and on Settings' Setup tab; it is no line here any more."""
 DOING_TITLE = "Setting up this folder"
 
 
 def _guide_ready(root: Path, talk: Talk, mark: str, guided: Guided, *, home: bool) -> str:
-    """Screen G4: `done` once Enter (or `c`, line by line) did it, `none`
+    """The ready screen: `done` once Enter (or `c`, line by line) did it, `none`
     after `n`, which writes nothing, `back` on Escape."""
     facts, _ = _ready_facts(root)
     facts = replace(facts, budget=guided.budget, lanes=guided.lanes, model=guided.model, model_asked=guided.model_asked)
@@ -5420,7 +5418,7 @@ def _guide_ready(root: Path, talk: Talk, mark: str, guided: Guided, *, home: boo
 
 
 def ready_budget_status(usd: float) -> str:
-    """The ready screen's status row with a budget chosen at S1 (S2)."""
+    """The ready screen's status row with a budget chosen on the budget screen."""
     return f"Spends up to ${usd:.2f} a day on its own; past it, asks"
 
 
@@ -5430,8 +5428,8 @@ def _guide_consent(
     """What one Enter records: balanced, the tests on, the hooks on, and --
     where a model resolves -- where automatic work goes, with the key in use
     bound to it, as setup records them at a terminal. With a `budget` (a yes
-    at S1) and a destination: Automatic with it as its daily limit (item 3
-    of the plan, question 4: one number). With no key for a
+    on the budget screen) and a destination: Automatic with it as its daily
+    limit (one number). With no key for a
     provider that reads one, no destination: setup without a key records
     nothing paid (the plan, step 6), and a key added later
     through setup records it then. `model`: the one chosen at the model
@@ -5460,7 +5458,7 @@ def _guide_consent(
 
 
 class Doing:
-    """Screen G4b: the ready screen's lines as they are done, each ticked
+    """The ready screen's lines as they are done, each ticked
     (✓) or `failed` and why, the rest going on. In the window the screen is
     drawn again at each line, the lines not done yet beneath, the one being
     done saying what it does; at a terminal each line is said as it ends."""
@@ -5511,7 +5509,7 @@ def _ticked(talk: Talk, name: str, words: str, *, ok: bool = True) -> None:
 def _guide_do(
     root: Path, talk: Talk, facts: setup_module.ReadyFacts, *, line_by_line: bool, mark: str = "", declined: bool = False
 ) -> bool:
-    """Screen G4b: the ready screen's lines, in their order, each ticked as
+    """The ready screen's lines, in their order, each ticked as
     it finishes or said as it fails without stopping the rest; with
     `line_by_line` (`c`) each is asked first, today's question where there
     is one, this screen's answer its default. True when the setup was
@@ -5650,7 +5648,7 @@ def next_rows(root: Path) -> tuple[str | screen.Row, ...]:
             check = "1 model call, priced first"
     except Exception:
         check = "priced before any model call"
-    # Three lines (the plan, screen G5; init.md's closing *Next*).
+    # Three lines (init.md's closing *Next*).
     return (
         screen.Row("1", start),
         screen.Row("2", "Send it this first message:"),
@@ -5783,7 +5781,7 @@ def setup(
             "--lanes/--no-lanes",
             help=(
                 "Watch for drift: when you approve a samt next instruction, count the files changed outside "
-                "that task's files and tell you past a limit. Free. Turning it off needs a terminal."
+                "that task's files and tell you when they reach a limit. Free. Turning it off needs a terminal."
             ),
         ),
     ] = None,
@@ -5792,7 +5790,7 @@ def setup(
         typer.Option(
             "--lane-limit",
             metavar="FILES",
-            help="How many files off a task's lane before you are told (default 3; a lost test tells you at once). A higher one needs a terminal.",
+            help="How many files off a task's lane tell you (default 3: you are told at the third; a lost test tells you at once). A higher one needs a terminal.",
         ),
     ] = None,
     show: Annotated[
@@ -8677,7 +8675,7 @@ def figures_words(typical: float | None, most: float | None) -> str:
 
 
 def agents_figures(root: Path, consent: Consent, inputs: Inputs, snapshot: Snapshot) -> str:
-    """The agents' row's second line on Home (screen H1): their two figures
+    """The agents' row's second line on Home: their two figures
     as `samt agents`' `Cost:` item counts them now -- the same model and
     judge, the same baseline, changes and commit subjects -- and what Enter
     does about the money. Empty where no model resolves. Never raises."""
@@ -10113,7 +10111,7 @@ def lane_command(
     close_flag: Annotated[bool, typer.Option("--close", help="Close the open lane; samt history keeps it.")] = False,
     limit: Annotated[
         int | None,
-        typer.Option("--limit", metavar="FILES", help="How many files off a lane before you are told (default 3). A lost test tells you at once."),
+        typer.Option("--limit", metavar="FILES", help="How many files off a lane tell you (default 3: you are told at the third). A lost test tells you at once."),
     ] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Print the open lane and the files off it as JSON (null when none is open); asks nothing.")
@@ -10125,7 +10123,7 @@ def lane_command(
     project that watches for drift (samt setup asks, one key). From then on
     samt counts, by plain code and with no model, the files changed outside
     the lane: an existing test deleted or losing test functions (anywhere),
-    a file a guard: line names, any other file. Past the limit -- or at once
+    a file a guard: line names, any other file. At the limit -- or at once
     for a lost test -- samt check says so on stderr, and samt lane asks one
     key: b sends your coding agent back to the lane (an instruction you read
     and approve first, handed over at its next stop), w widens the lane to
@@ -10410,8 +10408,7 @@ NEXT_STANDING: Mapping[str | None, str] = {
 """How the agents and their judge behind the stored findings did on the
 sample projects, in the screen's words, after "the agents and their
 judge". Decided 2026-10-24 (step 7): one sentence per standing, true for
-each -- the plan's single "did not clear the bar ...; shown to you, never
-delivered" was false for a judge never measured, and an instruction the
+each -- one sentence for all of them was false for a judge never measured, and an instruction the
 user approves is delivered whatever the standing. The words inside the
 instruction itself are `JUDGE_STANDING`'s, on the wire, unchanged."""
 NEXT_FROM_BELOW = "this finding is from agents and a judge that {standing}"
@@ -11168,10 +11165,11 @@ HELP_DAILY = (
     ("samt check", "where the project stands"),
     ("samt agents", "a second look at what changed since the baseline"),
     ("samt next", "the next instruction for your coding agent"),
+    ("samt lane", "files your agent changed outside the task you approved"),
 )
 HELP_MORE = (
     ("init", "setup", "doctor", "sync", "history", "hooks", "seal", "measure"),
-    ("pause", "resume", "watch", "mcp", "lane"),
+    ("pause", "resume", "watch", "mcp"),
 )
 
 

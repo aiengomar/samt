@@ -206,7 +206,7 @@ def now_at() -> str:
 
 
 HEADER = "samt checked after your turn (round {round} of {rounds}; samt check, {when})."
-"""The round's first paragraph (screen L1): which round, and the check it is."""
+"""The round's first paragraph: which round, and the check it is."""
 
 CONTRADICTED = "The report has a Done line the disk disproves, {keys}:"
 BROKEN = "The report has a guard that broke, {key}:"
@@ -251,7 +251,7 @@ def report_parts(report: Report | None) -> list[str]:
 
 
 def still_open(report: Report | None) -> list[str]:
-    """`2.1's Done line`, `1.2's guard`: what L3 names as still open."""
+    """`2.1's Done line`, `1.2's guard`: what `after_line` names as still open."""
     if report is None:
         return []
     found: list[str] = []
@@ -312,7 +312,7 @@ def stopped_words(cut: str | None, not_run: Sequence[str]) -> str:
 
 
 def user_line(number: int, agents: str, spend: Spend, *, sent: bool, stopped: str = "") -> str:
-    """The one line for the user beside a round (screen L2): on Claude Code,
+    """The one line for the user beside a round: on Claude Code,
     Codex and Gemini CLI the answer's `systemMessage`; on Copilot, stderr.
     `stopped` is what a run stopped at the budget skipped (`stopped_words`),
     said whether or not anything is sent back."""
@@ -335,8 +335,8 @@ def user_line(number: int, agents: str, spend: Spend, *, sent: bool, stopped: st
 
 
 def after_line(opened: Sequence[str], spend: Spend | None) -> str:
-    """The user's line after the last round (screen L3); with nothing left
-    open, L2's second line instead."""
+    """The user's line after the last round; with nothing left
+    open, `user_line`'s second line instead."""
     if opened:
         return f"samt: {LOOP_ROUNDS} rounds sent back, so the agent may stop; still open: {', '.join(opened)}"
     today = f"; {spend.today_words()}" if spend is not None else ""

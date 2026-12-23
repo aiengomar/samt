@@ -14,8 +14,7 @@ imports nothing of samt and is read by `proposer`, `cli` and the rest.
 Nothing it says is read by a model, and nothing it renders is a verdict, a
 tag, a count or an exit code: the report (`report.render_text`) is
 untouched, the instruction and copy blocks of `samt next` are untouched,
-and every prompt a model reads is frozen (see "The wire is frozen" in the
-plan, pinned by `tests/golden/test_next_recorded.py`'s `picture` check).
+and every prompt a model reads is frozen (pinned by `tests/golden/test_next_recorded.py`'s `picture` check).
 One exception, on purpose: since the plan the judge's
 view and the next writer's picture paste the report's own lines
 (`render_text`, no `details`), so a change to the report's lines is a
@@ -359,7 +358,7 @@ old screen stands; the ratchets below make sure it gets no worse.
     stays whole, and a line is excused only when one such word accounts
     for the overrun (`screen.overwide`). `samt hooks`' status rows wrap
     under their label's column, a backtick-quoted command kept whole
-    (decided 2026-10-25 over the plan's "rows as they are", whose rows
+    (decided 2026-10-25 over rows printed as they were, which
     reached 130 columns).
     *Test:* `assert_shape`; `test_the_width_rule_excuses_one_whole_path_or_model_id_and_nothing_else`;
     `test_samt_hooks_status_wraps_to_the_width_and_says_the_users_words`.

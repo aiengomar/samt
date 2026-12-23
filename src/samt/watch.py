@@ -98,8 +98,7 @@ the outline; `samt doctor`'s probe from the Health tab -- the last two asking
 `Run it? [y/N]` where the command line asks nothing; `samt seal` from the
 Sealed tab; `samt measure` and its agents layer from the Measure tab, the
 sample project it is on said on the status line while it runs) runs as a
-conversation (the plan, "The
-conversation"): the command's own body in `cli`, on the worker, with a
+conversation: the command's own body in `cli`, on the worker, with a
 pane's `Talk` (`Bridge`) in place of the terminal's -- every line it prints
 shown in its pane in order, every question answered in the pane's own field
 under it (`AnswerField`; a key in `HiddenField`, which draws nothing),
@@ -752,8 +751,8 @@ def seal_run(runs: str, timeout: float | None) -> tuple[str, Callable[[Path, Tal
 
 @dataclass
 class Talked:
-    """A command run in a pane as a conversation (the plan,
-    "The conversation"): what it printed, as lines, on either stream; the
+    """A command run in a pane as a conversation:
+    what it printed, as lines, on either stream; the
     question it waits on; and how it ended. A hidden question's answer is
     never kept, not even its length: its line is the prompt alone, as
     `getpass` leaves the terminal."""
@@ -2290,8 +2289,7 @@ def alerts(session: Session) -> list[str]:
 
 QUIT_ASK = "Quit and stop it?"
 """`ctrl+q` or `shift+q` while a conversation waits for an answer: asked
-first (question 14 of the plan), as a choice
-(the plan, screen W4): `y` or `ctrl+q` again is yes; `n`,
+first, as a choice: `y` or `ctrl+q` again is yes; `n`,
 Escape, or Enter on the row marked, no."""
 
 QUIT_ROWS = ("Yes, quit", "No, keep going")
@@ -2813,7 +2811,7 @@ def mode_words(session: Session) -> str:
     if consent.mode == "balanced":
         commands = ", without the test commands" if session.run_tests else ""
         return f"balanced: looks again on save, for free{commands}; a check waits for shift+c"
-    # Said as a budget since item 3 of the plan (screen H1);
+    # Said as a budget since 2026-11-16;
     # today's spend against it is the idle status row's (`budget_words`).
     limit = consent.daily_limit_usd or 0.0
     unpriced = f"; {session.today.unknown} unpriced today" if session.today is not None and session.today.unknown else ""
@@ -3160,7 +3158,7 @@ def status(session: Session, *, asking: bool = False) -> list[str]:
 
 def set_up_words(session: Session) -> str:
     """What the guide recorded, said once on the status line, until the
-    first check (the plan, screen G5): the mode, the
+    first check: the mode, the
     tests, the hooks -- Home's rows under *Next* until 2026-11-12."""
     tests = "your tests run" if session.consent.run_tests else "your tests do not run"
     hooks = "hooks installed" if session.upcoming[1].startswith("installed") else "no hooks"
@@ -3179,7 +3177,7 @@ PICK_WORDS: dict[str, str] = {
     "sync": "Bring PROJECT_STATE.md up to date",
     "next_step": "Do the next step",
 }
-"""The transcript's words for each action the chat may pick (screen C1)."""
+"""The transcript's words for each action the chat may pick."""
 
 PICKED = "→ {words} (picked from what you typed; {call})"
 UNMEASURED = " (asks: picks by this model are not measured yet)"
@@ -3189,7 +3187,7 @@ PICK_BUSY = "the picked action did not start: samt is busy; start it from its ro
 
 def picked_words(session: Session, turn: Turn) -> str:
     """`→ Run the agents (picked from what you typed; 1 call, under a cent)`,
-    and, for a paid action that will ask, why it asks (screen C1)."""
+    and, for a paid action that will ask, why it asks."""
     action = turn.picked or ""
     words = PICK_WORDS.get(action, action)
     if action == "next_step":
@@ -3391,8 +3389,7 @@ CHECKED_SCREENS = ("home", "report")
 """Where `shift+c` is the screen's command key: the screens with a check row."""
 
 FRESH_HOME_HINTS = "ctrl+c copy the message  shift+c check  ctrl+q quit"
-"""Home's keys once the guide set the folder up and before the first check
-(screen G5)."""
+"""Home's keys once the guide set the folder up and before the first check."""
 
 GUIDE_QUIT = "ctrl+q quit"
 """The one key the guide's hints row always keeps."""
@@ -3412,7 +3409,7 @@ types a Q (found 2026-11-04). Tab does not leave the field: while a question
 waits it owns the keyboard (the plan, item 1)."""
 
 CHOICE_HINTS = "{letters}  ↑↓ enter"
-"""While a choice whose rows have letters waits (screen W2): each letter
+"""While a choice whose rows have letters waits: each letter
 answers at one press, ↑↓ and Enter on every keyboard layout."""
 
 PICK_HINTS = "↑↓ move  enter take it  esc no answer"
@@ -3529,7 +3526,7 @@ def hints(
         return fitted([*MENU_HINTS.split("  "), QUIT_KEY], width)
     if session.screen == "home" and not counting and home_facts(session).fresh:
         # Home after the guide: the copy key in place of `esc menu`, and the
-        # check, which Home's third step prices (screen G5).
+        # check, which Home's third step prices.
         return fitted(FRESH_HOME_HINTS.split("  "), width)
     goal = FINAL_RESULT not in session.missing
     screen = session.screen
@@ -4172,8 +4169,7 @@ class AskField(Input):
 
 
 class Bridge:
-    """A conversation's two sides (the plan, "The
-    conversation"). The worker thread runs a command's body with `talk()`;
+    """A conversation's two sides. The worker thread runs a command's body with `talk()`;
     every line it prints and every question it asks cross to the app's loop
     through `call_from_thread`, in order, and the thread waits on its queue
     for the line typed in the pane's field -- or for end of input, which it
@@ -4953,7 +4949,7 @@ class WatchApp(App[None]):
     /* And setup's conversation on the Setup tab has the pane (item 5b). */
     #pane-settings.-talking #setup-rows { display: none; }
     #quitrow { height: auto; padding: 0 1; display: none; }
-    /* The quit question is a choice (screen W4): its rows answer; the field
+    /* The quit question is a choice: its rows answer; the field
        only holds focus, so Enter and Escape reach it. */
     #quit { width: 1; border: none; padding: 0; height: 1; }
     #quitrow.-shown { display: block; }
@@ -6070,7 +6066,7 @@ class WatchApp(App[None]):
             self._answer(line)
             return
         if isinstance(event.input, QuitField):
-            # A choice (screen W4): its letters answer at one press
+            # A choice: its letters answer at one press
             # (`on_event`); Enter takes the row marked.
             event.input.value = ""
             if self.session.quit_chosen == 0:

@@ -160,8 +160,7 @@ The fifth was planted because the observation is true: `openai/gpt-6-luna`
 raised it in both recorded runs and it was counted as noise until then. A
 concern is planted on whether a careful reviewer would raise it, never on
 what it does to a standing; the planting re-derived every shipped entry
-and moved no standing (the plan, "The fifth planted
-concern"). It is keyed to 1.1 because that is the one criterion of that
+and moved no standing. It is keyed to 1.1 because that is the one criterion of that
 goal an investigator is asked about: 2.1 quotes the test command, which
 code runs and never shows the investigator.
 `measure.PLANTED` holds the (criterion, path) pairs that should be observed

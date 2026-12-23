@@ -3,7 +3,7 @@
 Usage: git -c core.quotepath=off ls-files -z src/samt | python -I wheel_has_every_file.py dist/samt-X-py3-none-any.whl
 
 stdin is git's NUL-separated list, read as bytes and decoded as UTF-8.
-Found 2026-11-13 (the plan, step 2): without `-z`, git quotes
+Found 2026-11-13: without `-z`, git quotes
 a non-ASCII path ("src/samt/goldens/arabic_shop/\\331\\205..."), so the
 four files of the arabic_shop golden never matched a wheel entry and the
 check failed on every system. Exit 1 names each missing file.

@@ -1,6 +1,6 @@
 name: tests
 
-# Every push, every pull request, and by hand (the plan, step 8).
+# Every push, every pull request, and by hand.
 # A pull request from a fork runs with a read-only token and no secrets; this
 # file uses none. Never pull_request_target: it runs a fork's code with this
 # repository's token.
@@ -26,7 +26,7 @@ jobs:
     # since 2026-10-19, so the row that ran 26.04 beside it is gone. Python
     # 3.13 and 3.14 on Linux (the fastest) and Windows (the WMI guard and the
     # console test are Windows-only), without --runslow; their classifiers
-    # wait until they are green (the plan, Q11).
+    # wait until they are green.
     strategy:
       fail-fast: false
       matrix:
@@ -161,14 +161,14 @@ jobs:
       # quotes a non-ASCII path otherwise, and the arabic_shop golden's four
       # files never matched (the 2026-11-13 run, on every system). The last
       # line: the wheel's metadata says `License-Expression: MIT` and the
-      # wheel carries the LICENSE file (the plan, step 4).
+      # wheel carries the LICENSE file.
       - name: Every tracked file under src/samt is in the wheel, and the license
         run: |
           git -c core.quotepath=off ls-files -z src/samt | "$BIN/python" -I .github/scripts/wheel_has_every_file.py dist/*.whl
           "$BIN/python" -I -c 'import glob, sys, zipfile; z = zipfile.ZipFile(glob.glob("dist/*.whl")[0]); names = z.namelist(); meta = z.read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode("utf-8").splitlines(); sys.exit(0 if "License-Expression: MIT" in meta and "License-File: LICENSE" in meta and any(n.endswith(".dist-info/licenses/LICENSE") for n in names) else "::error::the wheel does not carry License-Expression: MIT and its LICENSE file")'
 
       # `samt --version` says pyproject's version from the installed metadata
-      # (the plan, step 5); read before leaving the checkout. The
+      # read before leaving the checkout. The
       # doctor check is a script release.yml's `verify` job runs too: one
       # sample project copied out of the install, a file in each outlined
       # language, every FAIL or warn but the key's named
@@ -186,7 +186,7 @@ jobs:
 
       # The hooks find samt by the launcher baked at install, then PATH, then
       # uvx when the install itself was one -- and say so when they cannot
-      # (hooks.RESOLVE_ORDER, the plan). The project copied
+      # (hooks.RESOLVE_ORDER). The project copied
       # above, under git: install from the venv and the pre-commit runs for
       # real; move the venv away and the hook names what it tried and passes;
       # install from a uvx run of the wheel and nothing under the cache is
@@ -231,7 +231,7 @@ jobs:
           test "$(said 'runs uvx --from samt samt' < status.txt)" = 1
           test "$(said 'claude stop hook installed; runs the same' < status.txt)" = 1
 
-      # The two runners this machine's suite cannot run (the plan, "Changed while building"): every image has Ruby and
+      # The two runners this machine's suite cannot run: every image has Ruby and
       # PHP with Composer, so `rake test` and `composer test` run here for
       # real, on a copy of the two sample projects with a quoted command line
       # appended to the goal. The goal stays anchored end to end, so no model
