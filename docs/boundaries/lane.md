@@ -106,18 +106,48 @@ count reaches a limit, and offers three choices. Built 2026-12-21. Its rules:
   change while the agent works; its delivered first line names `samt
   lane`). Deleted or stopped, nothing is stored and nothing goes. Leaving
   the alert unanswered changes nothing; Samt never waits and never blocks.
+- **A lane may move to the criterion the files belong to, on the owner's
+  yes** (since 2026-12-23). An owner who hands the agent the next task by
+  hand leaves the lane on the last one, and good work reads as drift. When
+  every file off the lane, apart from tests gone or with fewer test
+  functions, is named by the words of one and the same other criterion
+  (`lane.belongs`, over `files_of`; never a guard or a TODO placeholder),
+  `samt lane` at a terminal says so with the goal's own line and asks,
+  before the three choices, `Move the lane to 4.2? Enter leaves it [y/N]`.
+  Enter, `n` and end of input write nothing, and the three choices follow.
+  Where several criteria match, a Done line written since the lane opened
+  chooses if the new lines name exactly one of them, else nothing is
+  offered: a Done line is the agent's testimony, so it only chooses among
+  criteria that match, and is never why one is offered (`Lane.done` keeps
+  the lines' digests from the opening; a lane without them has none known).
+  The match says whose words name the files, never that the work is done.
+  **Yes** gives the lane that criterion's goal line, version and files
+  (`lane.move`). *Its start stays*: a test lost before the move still
+  alerts after it. The files already changed for the criterion moved from
+  are set aside at their digest now, as an ignore's, and said before the
+  question (`lane.set_aside`); a test file that lost functions, or whose
+  functions cannot be counted, never is. A pending instruction to return to
+  the lane is cancelled, since it would undo the work moved to; a pending
+  `samt next` instruction is not. Recorded as a decision with both
+  criteria: `moved <when>: 4.1 -> 4.2 (<files>)`.
+- **Which criteria name a file is shown, and does nothing.** `samt lane`
+  prints `named by 4.2` or `named by no other criterion` beside each file
+  off the lane (`lane.named_by`), a partial match included, which gets no
+  offer. It changes no count and no alert. `samt check` cannot ask, so its
+  alert only gains the line `samt lane can move the lane to 4.2`, from the
+  same `belongs`, exactly when `samt lane` would offer it.
 - **Every change is the owner's at a terminal, and recorded.** Opening by
-  hand, `--widen`, `--close`, `--limit` and the three choices need a
+  hand, `--widen`, `--close`, `--limit`, the move and the three choices need a
   terminal (`setup.interactive`) and are refused off one with exit 2 and
   nothing written: an agent that could move its own lane would have none.
   Off a terminal `samt setup` may turn the watch on or lower the limit,
   never turn it off or raise the limit (`setup.raises`: the watch is on the
   agent, so those are the raises). Protection 8's known limit holds -- a
-  harness that allocates a pty passes as a person -- so every widen, ignore
-  and send-back is recorded with its instant and shown by `samt lane` and
+  harness that allocates a pty passes as a person -- so every widen, ignore,
+  move and send-back is recorded with its instant and shown by `samt lane` and
   `samt history`. `samt lane` and `samt lane --json` read from anywhere.
 - **The store is code's, sealed, outside the repo** (`lane.read`, `write`,
-  `close`, `widen`, `ignore`, `backed`): one file per lane under
+  `close`, `widen`, `ignore`, `move`, `backed`): one file per lane under
   `<config>/samt/lanes/<project key>/`, sealed as the next store is
   (`baseline.seal_document`), pruned to `KEEP` (the next store's, pinned
   equal). Outside the repo for the reason the findings and next stores

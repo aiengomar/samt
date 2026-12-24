@@ -1931,11 +1931,28 @@ and approve as in `samt next`; your coding agent gets it through the stop hook
 the next time it stops), **w** adds those files to the lane, **i** ignores them
 until they change again. Enter leaves it as it is.
 
+If you gave your agent the next task by hand, the lane is still on the last
+one. Beside each file off the lane, `samt lane` shows which other criterion's
+words name it, and when one criterion names them all it first offers to move
+the lane there:
+
+```
+these files belong to 4.2 in FINAL_RESULT.md: src/report.py, tests/test_report.py
+  4.2 `src/report.py` defines `def render`: the report renders as HTML
+Move the lane to 4.2? Enter leaves it [y/N]:
+```
+
+After a yes, a test lost before the move still alerts, and files already
+changed for the old task leave the count until they change again. If you had
+approved an instruction to return to the old lane and it has not been handed
+over yet, it is cancelled. `samt check` never asks; its alert adds `samt lane
+can move the lane to 4.2` when there is a move to offer.
+
 The count is a count, never a verdict: it changes no verdict, tag or exit
 code, and nothing goes to your coding agent unless you approve it. The alert
 is never in the stop hook's answer, an MCP result or `PROJECT_STATE.md`.
 Watching is off until you say yes to `Watch for drift?` in `samt setup` or
-the first-run guide. Opening, widening, closing and the three keys need a
+the first-run guide. Opening, widening, moving, closing and the three keys need a
 terminal, so an agent cannot move its own lane. The lane is stored outside
 the project, and `samt history` lists every lane and every choice. The
 `--json` report has a `lane` key, `null` when no lane is open.

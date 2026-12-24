@@ -130,7 +130,7 @@ def test_check_with_a_lane_over_its_limit_prints_the_same_report_and_exit_and_al
 def test_check_json_carries_the_lane_and_null_without_one(monkeypatch, tmp_path: Path):
     plain = planted_like(tmp_path / "plain")
     payload = json.loads(checked(monkeypatch, plain, "--json").stdout)
-    assert payload["schema_version"] == 11 and payload["lane"] is None
+    assert payload["schema_version"] == 12 and payload["lane"] is None
     root = planted_like(tmp_path / "lane")
     runner.invoke(lane_app, [str(root), "2.2", "README.md"], input="\n")
     (root / "src/app/models.py").unlink()
@@ -315,3 +315,147 @@ def test_the_mcp_report_carries_no_lane(monkeypatch, tmp_path: Path):
     recording(monkeypatch, "planted")
     result = data(call(build(root), "report"))
     assert result["lane"] is None
+
+
+# --- moving the lane, on the owner's yes ---------------------------------------------------
+
+
+@pytest.fixture
+def moving(tmp_path: Path) -> Path:
+    """The lane on 1.2, whose file changed, and every file off it named by
+    1.3 alone: the owner gave the agent the next task by hand."""
+    from test_lane import shop, shop_lane
+
+    root = shop(tmp_path)
+    shop_lane(root)
+    touch(root, "src/store.py", "def save():\n    pass\n")
+    touch(root, "src/report.py", "def render():\n    pass\n")
+    touch(root, "tests/test_report.py", "def test_r():\n    pass\n")
+    return root
+
+
+def kept_bytes(root: Path) -> list[tuple[str, bytes]]:
+    return sorted((path.name, path.read_bytes()) for path in lane.directory(root).iterdir())
+
+
+OFFER = "Move the lane to 1.3? Enter leaves it [y/N]: "
+
+
+def test_yes_moves_the_lane_and_history_says_so(monkeypatch, moving: Path, planted: Path):
+    checked(monkeypatch, planted)  # samt history needs one recorded run
+    entries = samt.cli.history.read(planted)
+    no_model(monkeypatch)
+    result = runner.invoke(lane_app, [str(moving)], input="y\n")
+    assert result.exit_code == EXIT_OK, result.stderr
+    out = result.stdout
+    assert "these files belong to 1.3 in FINAL_RESULT.md: src/report.py, tests/test_report.py" in out
+    assert "  1.3 `src/report.py` defines `def render`" in out
+    assert "already changed for 1.2, left out of the count until changed again: src/store.py" in out
+    assert OFFER in out + result.stderr
+    assert "the lane is now 1.3: src/report.py, tests/test_report.py" in out
+    assert "lane 1.3: 0 files changed off the lane" in out
+    assert "[b/w/i]" not in out + result.stderr
+    assert lane.current(moving)[1].key == "1.3"
+    monkeypatch.setattr(samt.cli.history, "read", lambda root: entries)
+    said = runner.invoke(history_app, [str(moving)]).stdout
+    assert "1.2 -> 1.3 (src/report.py, tests/test_report.py)" in said
+    decision = json.loads(runner.invoke(history_app, [str(moving), "--json"]).stdout)["lanes"][0]["decisions"][0]
+    assert (decision["choice"], decision["from_key"], decision["to_key"]) == ("move", "1.2", "1.3")
+
+
+@pytest.mark.parametrize("answers", ["\n\n", "n\n\n", "", "maybe\n\n"])
+def test_enter_no_and_end_of_input_write_nothing_and_the_three_choices_follow(moving: Path, answers: str):
+    before = kept_bytes(moving)
+    result = runner.invoke(lane_app, [str(moving)], input=answers)
+    assert result.exit_code == EXIT_OK, result.stderr
+    said = result.stdout + result.stderr
+    assert OFFER in said and "[b/w/i]" in said
+    assert kept_bytes(moving) == before
+
+
+def test_no_then_widen_is_still_the_owners_choice(moving: Path):
+    runner.invoke(lane_app, [str(moving)], input="n\nw\n")
+    kept = lane.current(moving)[1]
+    assert kept.key == "1.2" and kept.decisions[-1].choice == "widen"
+
+
+@pytest.mark.parametrize("args", [[], ["--json"]])
+def test_off_a_terminal_no_move_is_offered_and_nothing_written(monkeypatch, moving: Path, args: list[str]):
+    monkeypatch.setattr(samt.setup, "interactive", lambda: False)
+    before = kept_bytes(moving)
+    result = runner.invoke(lane_app, [str(moving), *args], input="y\ny\n")
+    assert result.exit_code == EXIT_OK and "Move the lane" not in result.stdout + result.stderr
+    assert kept_bytes(moving) == before
+
+
+def test_a_lost_test_alerts_again_right_after_the_move(moving: Path):
+    touch(moving, "tests/test_old.py", "def test_a():\n    pass\n")
+    result = runner.invoke(lane_app, [str(moving)], input="y\n")
+    assert "lane 1.3: 1 test file lost tests" in result.stdout.split("the lane is now 1.3")[1]
+
+
+def test_the_check_alert_names_the_move_exactly_when_samt_lane_would_offer_it(moving: Path):
+    inputs = samt.cli.load(moving)
+
+    def alert(limit: int) -> list[str]:
+        return samt.cli.lane_alert(moving, samt.cli.lane_view(moving, inputs, Consent(lanes=True, lane_limit=limit))[2], inputs)
+
+    before = kept_bytes(moving)
+    assert alert(2)[-1] == "  samt lane can move the lane to 1.3"
+    assert alert(3) == []  # no alert, no line
+    touch(moving, "src/cache.py", "X = 1\n")
+    said = alert(2)
+    assert said and not any("can move" in line for line in said)
+    assert "Move the lane" not in runner.invoke(lane_app, [str(moving)], input="\n").stdout
+    assert kept_bytes(moving) == before
+
+
+def test_check_says_the_move_on_stderr_alone_and_asks_nothing(monkeypatch, tmp_path: Path):
+    plain, root = planted_like(tmp_path / "plain"), planted_like(tmp_path / "lane")
+    for each in (plain, root):
+        goal = (each / "FINAL_RESULT.md").read_text(encoding="utf-8")
+        assert "src/app/extra.py" not in goal
+    watching(root, lane_limit=1)
+    runner.invoke(lane_app, [str(root), "2.2", "README.md"], input="\n")
+    monkeypatch.setattr(lane, "belongs", lambda view, *args, **more: lane.Move(phase=2, criterion=1, text="x", paths=("src/app/extra.py",)))
+    for each in (plain, root):
+        touch(each, "src/app/extra.py", "X = 1\n")
+    before, after = checked(monkeypatch, plain), checked(monkeypatch, root)
+    assert after.exit_code == before.exit_code
+    assert after.stdout.replace(str(root), "ROOT") == before.stdout.replace(str(plain), "ROOT")
+    assert "  samt lane can move the lane to 2.1" in after.stderr.splitlines()
+    assert "Move the lane" not in after.stderr
+
+
+def test_a_move_cancels_the_pending_instruction_to_return_and_the_hook_sends_nothing(moving: Path):
+    runner.invoke(lane_app, [str(moving)], input="n\nb\na\n")
+    assert [each.state for each in stored(moving)] == ["pending"]
+    result = runner.invoke(lane_app, [str(moving)], input="y\n")
+    assert result.exit_code == EXIT_OK, result.stderr
+    assert "the instruction to return to the lane of 1.2 is cancelled" in " ".join((result.stdout + result.stderr).split())
+    kept = stored(moving)
+    assert [(each.state, each.reason) for each in kept] == [("cancelled", "the lane moved to 1.3")]
+    answer = stop_hook_check(moving, stdin_for("claude", moving))[1]
+    assert "Return to 1.2" not in (answer or "")
+
+
+def test_a_no_leaves_the_pending_instruction_and_a_move_leaves_one_from_samt_next(moving: Path):
+    runner.invoke(lane_app, [str(moving)], input="n\nb\na\n")
+    runner.invoke(lane_app, [str(moving)], input="n\n\n")
+    assert [each.state for each in stored(moving)] == ["pending"]
+    path, back = instructions.pending(moving)[0]
+    instructions.rewrite(moving, path, back.model_copy(update={"kind": "next-step"}))
+    runner.invoke(lane_app, [str(moving)], input="y\n")
+    assert lane.current(moving)[1].key == "1.3"
+    assert [each.state for each in stored(moving)] == ["pending"]
+
+
+def test_a_move_that_cannot_be_written_says_so_and_the_lane_stays(monkeypatch, moving: Path):
+    def refuse(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(lane, "rewrite", refuse)
+    result = runner.invoke(lane_app, [str(moving)], input="y\n")
+    assert result.exit_code == EXIT_OK
+    assert "the lane could not be moved" in result.stdout + result.stderr and "the lane is now" not in result.stdout
+    assert lane.current(moving)[1].key == "1.2"

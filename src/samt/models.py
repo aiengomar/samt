@@ -1346,11 +1346,16 @@ class LaneDecision(BaseModel):
 
     model_config = _STRICT
 
-    choice: Literal["widen", "ignore", "back"]
+    choice: Literal["widen", "ignore", "back", "move"]
     at: str = Field(min_length=1)
     paths: list[str] = []
     instruction: str | None = None
     """The `samt next` instruction a `back` stored, by id."""
+
+    from_key: str | None = None
+    to_key: str | None = None
+    """For a `move`: the criterion the lane was on and the one it went to,
+    as the report numbers them (`4.1`)."""
 
 
 class LaneView(BaseModel):
@@ -1397,7 +1402,7 @@ class Report(BaseModel):
 
     model_config = _STRICT
 
-    schema_version: int = 11
+    schema_version: int = 12
     """2: `test_passes` evidence (`argv`, no `path`) and `checks[].inconclusive`.
     3: `criteria[].proposed`, `not_proposed`, `dropped` — coverage, so a
     report can say which criteria the model never looked at.
@@ -1416,7 +1421,8 @@ class Report(BaseModel):
     header line that says only the file's existence and a quoted command
     can be checked there.
     11: `lane` -- the open lane and the files changed off it since it
-    opened; display, never a verdict."""
+    opened; display, never a verdict.
+    12: `lane.decisions[]` -- the choice `move`, `from_key` and `to_key`."""
 
     current_phase: int | None
     """1-based number of the first phase that is not complete; None when every

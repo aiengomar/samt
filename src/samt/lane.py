@@ -30,6 +30,12 @@ sent to the coding agent. Sending it back is a `samt next` instruction of
 kind `lane`, built from a template (`back`), shown whole and stored only
 after the owner approves its exact text.
 
+**A lane may move** to the criterion whose own words name every file off it
+(`belongs`): offered by `samt lane` at a terminal, done only on the owner's
+yes (`move`). The start stays where it was, so a test lost before the move
+still counts after it. A Done line written since the lane opened may only
+choose between criteria that already match; it is never why one is offered.
+
 The store is code's, sealed, outside the repo (`<config>/samt/lanes/<project
 key>/`), for the reason the findings and next stores are: a lane file inside
 the project could be written by the agent -- a lane widened to everything,
@@ -46,7 +52,9 @@ or `history` (pinned).
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Sequence
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -72,7 +80,10 @@ from samt.models import (
 DIRECTORY = "lanes"
 SUFFIX = ".json"
 SEAL_SUFFIX = ".seal"
-LANE_VERSION = 1
+LANE_VERSION = 2
+"""2: `done`, the digests of the Done lines when the lane opened. A lane of
+version 1 reads as before, with none known."""
+
 KEEP = instructions.KEEP
 """Lanes kept per project, the oldest dropped first: `history.KEEP`, as the
 next store keeps (pinned equal there)."""
@@ -130,6 +141,10 @@ class Lane(BaseModel):
 
     ignored: dict[str, str] = {}
     """Path -> its stamp when the owner ignored it: it counts again once it changes."""
+
+    done: tuple[str, ...] | None = None
+    """The digest of each Done line of PROJECT_STATE.md when the lane opened,
+    never its text; None for a lane from before they were kept."""
 
     decisions: tuple[LaneDecision, ...] = ()
     closed_at: str | None = None
@@ -269,6 +284,7 @@ def build(
         since=at or now_at(),
         start=start,
         tests=tests,
+        done=tuple(baseline.version(line) for line in inputs.state.done),
     )
 
 
@@ -403,6 +419,33 @@ def backed(root: Path, path: Path, lane: Lane, instruction_id: str, paths: Seque
     with its id, the lane left open and counting."""
     decision = LaneDecision(choice="back", at=at or now_at(), paths=list(paths), instruction=instruction_id)
     return rewrite(root, path, lane.model_copy(update={"decisions": (*lane.decisions, decision)}))
+
+
+def moved(lane: Lane, to: Move) -> Lane:
+    """`lane` on the criterion of `to`: its goal line, version and files.
+    The start, the test counts and the instant it opened stay, so the move
+    forgives no lost test. Every file matched is under `files_of`, which is
+    what the match was made with."""
+    return lane.model_copy(
+        update={
+            "lane_version": LANE_VERSION,
+            "phase": to.phase,
+            "criterion": to.criterion,
+            "goal_line": to.text,
+            "goal_version": baseline.version(to.text),
+            "files": files_of(to.text),
+        }
+    )
+
+
+def move(root: Path, path: Path, lane: Lane, to: Move, stamps: Mapping[str, str], *, at: str | None = None) -> Lane:
+    """The owner's yes: the lane moves to `to`, recorded with the instant and
+    both criteria. `stamps` are the files already changed for the criterion
+    moved from (`set_aside`): out of the count, as an ignore's, until they
+    change again."""
+    decision = LaneDecision(choice="move", at=at or now_at(), paths=list(to.paths), from_key=lane.key, to_key=to.key)
+    update = {"ignored": {**lane.ignored, **stamps}, "decisions": (*lane.decisions, decision)}
+    return rewrite(root, path, moved(lane, to).model_copy(update=update))
 
 
 def kept_line(root: Path) -> str | None:
@@ -571,6 +614,93 @@ def off_paths(view: LaneView) -> list[str]:
     return [each.path for each in (*view.tests, *view.guards, *view.outside)]
 
 
+# --- the criterion the files off the lane belong to -------------------------------------------
+
+
+@dataclass(frozen=True)
+class Move:
+    """The one other criterion whose own words name every file changed off
+    the lane: what `samt lane` may offer to move to. The goal's words beside
+    paths; it says nothing of whether the work is done or right."""
+
+    phase: int
+    criterion: int
+    text: str
+    paths: tuple[str, ...]
+    """The files off the lane its words name, as the walk lists them."""
+
+    @property
+    def key(self) -> str:
+        return f"{self.phase}.{self.criterion}"
+
+
+def matched_paths(view: LaneView) -> list[str]:
+    """The files a match may rest on: every one off the lane but a test gone
+    or with fewer test functions. A loss is never what a move rests on."""
+    return [each.path for each in (*view.tests, *view.guards, *view.outside) if each.kind not in ("gone", "lost")]
+
+
+def named_by(view: LaneView, inputs: Inputs, *, casefold: bool = False) -> dict[str, tuple[tuple[int, int], ...]]:
+    """For each file of `matched_paths`, the other criteria whose own words
+    name it (`files_of`), in the goal's order; empty where none does. Guards
+    and placeholders are left out: neither is a task. The lane's own
+    criterion is known by its number and by its words, which keep their
+    version when a line added above gives them another number."""
+    fold = _fold(casefold)
+    files = {
+        (p, c): files_of(text)
+        for p, phase in enumerate(inputs.phases, start=1)
+        for c, text in enumerate(phase.criteria, start=1)
+        if (p, c) != view.criterion and baseline.version(text) != view.goal_version and not guard(text) and not placeholder(text)
+    }
+    return {path: tuple(key for key, named in files.items() if _within(path, named, fold)) for path in matched_paths(view)}
+
+
+def _names_key(line: str, key: str) -> bool:
+    """Whether a Done line names criterion `key`: `4.2`, never the `4.2` in
+    `14.2`, `4.21` or `4.2.1`."""
+    return re.search(rf"(?<![\w.]){re.escape(key)}(?!\w|\.\d)", line) is not None
+
+
+def belongs(view: LaneView, lane: Lane, inputs: Inputs, *, casefold: bool = False) -> Move | None:
+    """The criterion the lane could move to, or None: the one other criterion
+    whose words name every file of `matched_paths`. Where several do, the one
+    the Done lines written since the lane opened name, if they name exactly
+    one; code does not guess. A Done line is the agent's testimony, so it
+    only chooses among criteria that match and never makes one match."""
+    found = named_by(view, inputs, casefold=casefold)
+    if not found or not lane.open:
+        return None
+    keys = set.intersection(*(set(each) for each in found.values()))
+    if len(keys) > 1:
+        if lane.done is None:
+            return None
+        new = [line for line in inputs.state.done if baseline.version(line) not in lane.done]
+        keys = {(p, c) for p, c in keys if any(_names_key(line, f"{p}.{c}") for line in new)}
+    if len(keys) != 1:
+        return None
+    phase, criterion = keys.pop()
+    return Move(phase=phase, criterion=criterion, text=inputs.phases[phase - 1].criteria[criterion - 1], paths=tuple(found))
+
+
+def set_aside(view: LaneView, after: LaneView) -> LaneView:
+    """`after` (the lane measured as moved) with only the files the move
+    itself would put off the lane: those changed for the criterion moved
+    from. Never a test gone or with fewer test functions, which counts
+    wherever the lane is, nor a test file whose functions cannot be counted
+    now: it may have lost some."""
+    before = set(off_paths(view))
+
+    def kept(found: Sequence[OffLane]) -> list[OffLane]:
+        return [
+            each
+            for each in found
+            if each.path not in before and each.kind not in ("gone", "lost") and not (each.then_tests and each.now_tests is None)
+        ]
+
+    return after.model_copy(update={"tests": kept(after.tests), "guards": kept(after.guards), "outside": kept(after.outside)})
+
+
 # --- the words ----------------------------------------------------------------------------
 
 
@@ -646,9 +776,49 @@ def alert_lines(view: LaneView, *, back: str | None = None) -> list[str]:
     return [count_line(view), f"  {shown}", f"  {back or DECIDES}"]
 
 
-def screen_lines(view: LaneView) -> list[str]:
+NAMED_BY = "named by {keys}"
+NAMED_BY_NONE = "named by no other criterion"
+CAN_MOVE = "samt lane can move the lane to {key}"
+MOVE_BELONGS = "these files belong to {key} in FINAL_RESULT.md: {files}"
+MOVE_ASIDE = "already changed for {key}, left out of the count until changed again: {files}"
+MOVE_QUESTION = "Move the lane to {key}? Enter leaves it [y/N]: "
+MOVED = "the lane is now {key}: {files}"
+
+
+def move_lines(view: LaneView, to: Move, aside: Sequence[str]) -> list[str]:
+    """What the owner reads before the move is asked: the files, the goal's
+    own line, and the files of the criterion moved from that leave the count."""
+    lines = [
+        MOVE_BELONGS.format(key=to.key, files=", ".join(to.paths)),
+        f"  {to.key} {criterion_words(to.key, to.text)}",
+    ]
+    if aside:
+        lines.append(f"  {MOVE_ASIDE.format(key=key_of(view), files=instructions.files_words(aside))}")
+    return lines
+
+
+def _off_lines(found: Sequence[OffLane], named: Mapping[str, tuple[tuple[int, int], ...]]) -> list[str]:
+    """One line per file, and beside it the criteria whose words name it. A
+    file only a guard names already says so, and a test lost has none."""
+    words = [file_words(each) for each in found]
+    width = max(len(each) for each in words)
+    lines = []
+    for each, said in zip(found, words, strict=True):
+        keys = named.get(each.path)
+        beside = ""
+        if keys:
+            beside = NAMED_BY.format(keys=" and ".join(f"{p}.{c}" for p, c in keys))
+        elif keys is not None and not each.criteria:
+            beside = NAMED_BY_NONE
+        lines.append(f"    {said:<{width}}   {beside}".rstrip())
+    return lines
+
+
+def screen_lines(view: LaneView, named: Mapping[str, tuple[tuple[int, int], ...]] | None = None) -> list[str]:
     """`samt lane`'s whole picture: the goal line, the files, every file off
-    the lane under its measure, what only grew, the owner's decisions."""
+    the lane under its measure with the criteria that name it (`named_by`:
+    information, it moves and counts nothing), what only grew, the owner's
+    decisions."""
     lines = [
         count_line(view),
         f"  goal line: {key_of(view)} {criterion_words(key_of(view), view.goal_line)}",
@@ -660,7 +830,7 @@ def screen_lines(view: LaneView) -> list[str]:
     for title, found in (("existing tests", view.tests), ("guards' files", view.guards), ("other files", view.outside)):
         if found:
             lines.append(f"  {title} ({len(found)}):")
-            lines.extend(f"    {file_words(each)}" for each in found)
+            lines.extend(_off_lines(found, named or {}))
     if view.grew:
         lines.append(f"  not counted, tests only added: {instructions.files_words(view.grew)}")
     if not (view.tests or view.guards or view.outside):
@@ -677,6 +847,8 @@ def decision_words(decision: LaneDecision) -> str:
         return f"widened {at}: {paths}"
     if decision.choice == "ignore":
         return f"ignored {at}: {paths}"
+    if decision.choice == "move":
+        return f"moved {at}: {decision.from_key} -> {decision.to_key} ({', '.join(decision.paths)})"
     return f"sent back {at}: {paths}"
 
 

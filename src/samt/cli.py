@@ -670,7 +670,7 @@ def check_body(
     if checked is None and report.lane is not None:
         # The owner's alert, on stderr after the result section: never on
         # stdout beside the report, never an exit code.
-        for line in lane_alert(root, report.lane):
+        for line in lane_alert(root, report.lane, completed.inputs):
             talk.say(line, file=sys.stderr)
     if checked is None:
         for line in observation_lines(completed):
@@ -9999,6 +9999,8 @@ LANE_LIMIT_UNCONFIRMED = (
     "the limit is kept with setup's answers, and none is confirmed for this folder; "
     "samt setup at a terminal records them"
 )
+LANE_BACK_CANCELLED = "the instruction to return to the lane of {key} is cancelled; your coding agent will not get it"
+LANE_NOT_MOVED = "the lane could not be moved ({why}); it is still {key}"
 LANE_JSON_READS = "--json only reads; it takes no P.C, --widen, --close or --limit"
 
 
@@ -10040,11 +10042,20 @@ def lane_back_words(root: Path, view: LaneView) -> str | None:
     return None
 
 
-def lane_alert(root: Path, view: LaneView) -> list[str]:
+def lane_alert(root: Path, view: LaneView, inputs: Inputs) -> list[str]:
     """The owner's alert for stderr, first line `samt: lane 2.1: ...`; empty
-    when nothing calls for one."""
+    when nothing calls for one. Its last line says when `samt lane` would
+    offer to move the lane (`lane.belongs`, the offer's own function);
+    nothing is asked here."""
     lines = lane_module.alert_lines(view, back=lane_back_words(root, view))
-    return [f"samt: {lines[0]}", *lines[1:]] if lines else []
+    if not lines:
+        return []
+    found = lane_module.current(root)
+    if found is not None and found[1].since == view.since and found[1].goal_version == view.goal_version:
+        to = lane_module.belongs(view, found[1], inputs, casefold=casefolds(root))
+        if to is not None:
+            lines.append(f"  {lane_module.CAN_MOVE.format(key=to.key)}")
+    return [f"samt: {lines[0]}", *lines[1:]]
 
 
 def with_lane(root: Path, run: Run, consent: Consent) -> Run:
@@ -10127,8 +10138,10 @@ def lane_command(
     for a lost test -- samt check says so on stderr, and samt lane asks one
     key: b sends your coding agent back to the lane (an instruction you read
     and approve first, handed over at its next stop), w widens the lane to
-    those files, i ignores them until they change again. Nothing is ever
-    sent to the agent on its own, and nothing samt reports depends on a lane.
+    those files, i ignores them until they change again. When the words of
+    one other criterion name every file off the lane, samt lane first offers
+    to move the lane there; Enter leaves it. Nothing is ever sent to the
+    agent on its own, and nothing samt reports depends on a lane.
 
     Exit codes: 0 shown or recorded. 2 refused: a change off a terminal, a
     criterion the goal does not have or that names no file, a limit out of
@@ -10218,7 +10231,7 @@ def lane_command(
     if json_output:
         emit(json.dumps(view.model_dump(mode="json"), indent=2))
         raise typer.Exit(code=EXIT_OK)
-    for line in lane_module.screen_lines(view):
+    for line in lane_module.screen_lines(view, lane_module.named_by(view, inputs, casefold=casefolds(root))):
         emit(line)
     back = lane_back_words(root, view)
     if back is not None:
@@ -10228,6 +10241,60 @@ def lane_command(
     talk = at_terminal()
     lane_choose(root, path, lane_, view, inputs, snapshot, digest_of, talk=talk)
     raise typer.Exit(code=EXIT_OK)
+
+
+def lane_move(
+    root: Path,
+    path: Path,
+    lane_: lane_module.Lane,
+    view: LaneView,
+    inputs: Inputs,
+    snapshot: Snapshot,
+    digest_of: Callable[[str], str | None],
+    *,
+    talk: Talk,
+) -> bool:
+    """The offer before the three choices, only where `lane.belongs` finds
+    one criterion: y moves the lane, anything else writes nothing. True when
+    the owner said yes. The files the move itself would put off the lane are
+    set aside, never a lost test, and an instruction to return to the lane
+    moved from is cancelled first: it would undo the work moved to."""
+    casefold = casefolds(root)
+    to = lane_module.belongs(view, lane_, inputs, casefold=casefold)
+    if to is None:
+        return False
+
+    def measured(lane: lane_module.Lane) -> LaneView:
+        return lane_module.measure(root, lane, snapshot, digest_of, inputs, limit=view.limit, casefold=casefold)
+
+    aside = lane_module.set_aside(view, measured(lane_module.moved(lane_, to)))
+    for line in lane_module.move_lines(view, to, lane_module.off_paths(aside)):
+        talk.say(line)
+    try:
+        answer = talk.ask(lane_module.MOVE_QUESTION.format(key=to.key)).strip().lower()
+    except EOFError:
+        answer = ""
+    if answer not in ("y", "yes"):
+        return False
+    try:
+        at = lane_module.now_at()
+        sent = {each.instruction for each in lane_.decisions if each.choice == "back"}
+        for waiting, each in instructions_module.pending(root):
+            if each.kind == "lane" and each.id in sent:
+                # Said here, so `samt next` does not say it again.
+                instructions_module.mark(
+                    root, waiting, each.model_copy(update={"reported": True}), state="cancelled", at=at, reason=f"the lane moved to {to.key}"
+                )
+                talk.body(LANE_BACK_CANCELLED.format(key=each.key))
+        after = lane_module.move(root, path, lane_, to, lane_module.stamps_now(aside, digest_of), at=at)
+    except OSError as exc:
+        talk.warn(LANE_NOT_MOVED.format(why=exc.strerror or exc, key=lane_.key))
+        return True
+    talk.say(lane_module.MOVED.format(key=after.key, files=", ".join(after.files)))
+    now = measured(after)
+    for line in lane_module.alert_lines(now) or [lane_module.count_line(now)]:
+        talk.say(line)
+    return True
 
 
 def lane_choose(
@@ -10241,9 +10308,12 @@ def lane_choose(
     *,
     talk: Talk,
 ) -> None:
-    """The three choices, one key each: b, w, i; Enter leaves it. Nothing is
-    sent to the agent here: `b` shows the instruction, and only its approval
-    stores it for the stop hook."""
+    """The move, where one is offered (`lane_move`), then the three choices,
+    one key each: b, w, i; Enter leaves it. Nothing is sent to the agent
+    here: `b` shows the instruction, and only its approval stores it for the
+    stop hook."""
+    if lane_move(root, path, lane_, view, inputs, snapshot, digest_of, talk=talk):
+        return
     try:
         answer = talk.ask(LANE_QUESTION).strip().lower()
     except EOFError:

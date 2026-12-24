@@ -281,7 +281,7 @@ def test_a_model_named_in_the_env_file_reaches_the_request(monkeypatch, tmp_path
     assert result.exit_code == 0, result.stderr
     assert f"{MODEL} from ./.env: anthropic/claude-3.5-haiku on openrouter" in result.stderr
     assert client.calls[0]["model"] == "anthropic/claude-3.5-haiku"
-    assert json.loads(result.stdout)["schema_version"] == 11
+    assert json.loads(result.stdout)["schema_version"] == 12
 
 
 def test_the_cli_warns_but_still_reports_when_the_env_file_is_unreadable(
